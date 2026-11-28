@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../controllers/pet_registration_controller.dart';
 import '../models/pet_model.dart';
 import '../views/auth/login_view.dart';
+import 'pet_detail_view.dart';
 import '../models/map_pin_model.dart';
 import '../utils/campus_map_landmark_constants.dart';
 import 'map/campus_map_picker.dart';
@@ -16,6 +17,22 @@ class PetRegistrationView extends StatefulWidget {
 }
 
 class _PetRegistrationViewState extends State<PetRegistrationView> {
+  static const Map<String, Set<String>> _directoryAreaPinIds = {
+    'Area 1': {'area_1', 'zone_1_nw'},
+    'Area 2': {'area_2', 'zone_2_nc'},
+    'Area 3': {'area_3', 'zone_3_ne'},
+    'Area 4': {'area_4', 'zone_4_sw'},
+    'Area 5': {'area_5', 'zone_5_sc'},
+  };
+  static const Map<String, String> _legacyAreaLabels = {
+    'area_1': 'Area 1',
+    'area_2': 'Area 2',
+    'area_3': 'Area 3',
+    'area_4': 'Area 4',
+    'area_5': 'Area 5',
+  };
+  static const String _otherLocationsFilter = 'Other Locations';
+
   final PetRegistrationController _controller = PetRegistrationController();
   late final Stream<List<PetModel>> _petsStream = _controller.streamPets();
   final _formKey = GlobalKey<FormState>();
@@ -32,6 +49,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
 
   String _neutered = 'Unknown';
   bool _locationWasAutoFilled = true;
+  String? _selectedDirectoryFilter;
+  PetModel? _selectedPet;
 
   PickedMapLocation? _pickedLocation;
   String? _pinError;
@@ -356,7 +375,9 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
 
   Widget _buildPetCard(PetModel pet) {
      final zoneLabel = pet.zoneId != null
-        ? (MapPinModel.zones[pet.zoneId] ?? pet.zoneId!)
+        ? (MapPinModel.zones[pet.zoneId] ??
+            _legacyAreaLabels[pet.zoneId] ??
+            pet.zoneId!)
         : null;
 
     return Card(
@@ -367,73 +388,142 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
         borderRadius: BorderRadius.circular(12),
         side: const BorderSide(color: Colors.black),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (pet.imageUrl.isNotEmpty)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.network(
-                  pet.imageUrl,
-                  height: 300,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stack) => Text(
-                    'Photo could not be loaded',
-                    style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() => _selectedPet = pet),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (pet.imageUrl.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    pet.imageUrl,
+                    height: 300,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stack) => Text(
+                      'Photo could not be loaded',
+                      style:
+                          GoogleFonts.inter(fontSize: 13, color: Colors.black),
+                    ),
                   ),
+                )
+              else
+                Text(
+                  'No photo',
+                  style:
+                      GoogleFonts.inter(fontSize: 13, color: Colors.black54),
                 ),
-              )
-            else
+              const SizedBox(height: 8),
               Text(
-                'No photo',
-                style: GoogleFonts.inter(fontSize: 13, color: Colors.black54),
+                'Name: ${pet.name}',
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black,
+                ),
               ),
-            const SizedBox(height: 8),
-            Text(
-              'Name: ${pet.name}',
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-              ),
-            ),
-            Text(
-              'Description: ${pet.description}',
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
-            ),
-            Text(
-              'Location: ${pet.location}',
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
-            ),
-             if (pet.hasPin)
               Text(
-                'Map Pin: ${zoneLabel ?? 'Pinned'} '
-                '(${pet.mapX!.toStringAsFixed(2)}, ${pet.mapY!.toStringAsFixed(2)})',
-              )
-            else
-              const Text('Map Pin: Not pinned yet'),
-            Text(
-              'Neutered: ${pet.neutered}',
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
-            ),
-            Text(
-              'Vaccination: ${pet.vaccination}',
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
-            ),
-            Text(
-              'Condition: ${pet.condition}',
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
-            ),
-          ],
+                'Description: ${pet.description}',
+                style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+              ),
+              Text(
+                'Location: ${pet.location}',
+                style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+              ),
+              if (pet.hasPin)
+                Text(
+                  'Map Pin: ${zoneLabel ?? 'Pinned'} '
+                  '(${pet.mapX!.toStringAsFixed(2)}, ${pet.mapY!.toStringAsFixed(2)})',
+                )
+              else
+                const Text('Map Pin: Not pinned yet'),
+              Text(
+                'Neutered: ${pet.neutered}',
+                style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+              ),
+              Text(
+                'Vaccination: ${pet.vaccination}',
+                style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+              ),
+              Text(
+                'Condition: ${pet.condition}',
+                style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  String? _zoneIdForPet(PetModel pet) {
+    if (!pet.hasPin) return null;
+    if (pet.zoneId != null && pet.zoneId!.isNotEmpty) return pet.zoneId;
+    return MapPinModel.detectZone(pet.mapX!, pet.mapY!).$1;
+  }
+
+  List<PetModel> _filterDirectoryPets(List<PetModel> pets) {
+    final selectedFilter = _selectedDirectoryFilter;
+    if (selectedFilter == null) return pets;
+
+    return pets.where((pet) {
+      final zoneId = _zoneIdForPet(pet);
+      if (selectedFilter == _otherLocationsFilter) {
+        return zoneId == null ||
+            !_directoryAreaPinIds.values
+                .any((areaIds) => areaIds.contains(zoneId));
+      }
+      return _directoryAreaPinIds[selectedFilter]?.contains(zoneId) ?? false;
+    }).toList();
+  }
+
+  Widget _buildDirectoryLocationFilters() {
+    final filters = [..._directoryAreaPinIds.keys, _otherLocationsFilter];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Row(
+        children: filters.map((filter) {
+          final isSelected = _selectedDirectoryFilter == filter;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(filter),
+              selected: isSelected,
+              showCheckmark: false,
+              backgroundColor: Colors.white,
+              selectedColor: const Color(0xFFFEC00F),
+              side: const BorderSide(color: Colors.black),
+              labelStyle: GoogleFonts.inter(
+                color: Colors.black,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+              onSelected: (_) {
+                setState(() {
+                  _selectedDirectoryFilter = isSelected ? null : filter;
+                });
+              },
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   Widget _buildDirectoryTab() {
+    if (_selectedPet != null) {
+      return PetDetailView(
+        pet: _selectedPet!,
+        onBack: () => setState(() => _selectedPet = null),
+      );
+    }
+
     return StreamBuilder<List<PetModel>>(
       stream: _petsStream,
       builder: (context, snapshot) {
@@ -444,17 +534,25 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
           return const Center(child: CircularProgressIndicator());
         }
         final pets = snapshot.data!;
+        final filteredPets = _filterDirectoryPets(pets);
         return Column(
           children: [
             if (_controller.isLoading) const LinearProgressIndicator(),
+            _buildDirectoryLocationFilters(),
             Expanded(
               child: pets.isEmpty
                   ? const Center(child: Text('No cats registered yet.'))
+                  : filteredPets.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No cats found in $_selectedDirectoryFilter.',
+                      ),
+                    )
                   : ListView.builder(
                       padding: const EdgeInsets.all(8),
-                      itemCount: pets.length,
+                      itemCount: filteredPets.length,
                       itemBuilder: (context, index) =>
-                          _buildPetCard(pets[index]),
+                          _buildPetCard(filteredPets[index]),
                     ),
             ),
           ],
