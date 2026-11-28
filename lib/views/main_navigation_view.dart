@@ -26,7 +26,12 @@ class _MainNavigationState extends State<MainNavigation> {
   final ShiftController _shiftController = ShiftController();
 
   late final List<Widget> _pages = [
-    HomeView(controller: _authController),
+    HomeView(
+      controller: _authController,
+      currentUser: widget.currentUser,
+      questController: _questController,
+      shiftController: _shiftController,
+    ),
     QuestsScreen(
       currentUser: widget.currentUser,
       questController: _questController,

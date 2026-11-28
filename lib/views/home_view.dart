@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -5,13 +7,27 @@ import 'package:tomalaga/views/auth/login_view.dart';
 
 import '../controllers/auth_controller.dart';
 import '../controllers/campaign_controller.dart';
+import '../controllers/quest_controller.dart';
+import '../controllers/shift_controller.dart';
 import '../models/campaign_model.dart';
+import '../models/quest_model.dart';
+import '../models/shift_model.dart';
+import '../models/user_model.dart';
 import '../views/test_campaign_view.dart';
 
 class HomeView extends StatefulWidget {
   final AuthController controller;
+  final AppUser currentUser;
+  final QuestController questController;
+  final ShiftController shiftController;
 
-  const HomeView({super.key, required this.controller});
+  const HomeView({
+    super.key,
+    required this.controller,
+    required this.currentUser,
+    required this.questController,
+    required this.shiftController,
+  });
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -36,6 +52,8 @@ class _HomeViewState extends State<HomeView>
 
   final CampaignController _homeController = CampaignController();
   late final TabController _tabController;
+  late final Stream<List<QuestModel>> _questsStream;
+  late final Stream<List<ShiftModel>> _shiftsStream;
 
   final Map<String, TextEditingController> _amountControllers = {};
   final Map<String, TextEditingController> _noteControllers = {};
@@ -45,6 +63,8 @@ class _HomeViewState extends State<HomeView>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _questsStream = widget.questController.watchQuests();
+    _shiftsStream = widget.shiftController.watchVisibleShifts();
   }
 
   TextEditingController _amountCtrlFor(String key) {
@@ -141,7 +161,23 @@ class _HomeViewState extends State<HomeView>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Widget _buildQuickStatusContainer() {
+  Widget _buildQuickStatusContainer(
+    AsyncSnapshot<List<QuestModel>> questSnapshot,
+  ) {
+    final quests = questSnapshot.data ?? const <QuestModel>[];
+    final feedingCountLabel = questSnapshot.hasData
+        ? quests
+              .where((quest) => !quest.isHealthcare && quest.status == 'open')
+              .length
+              .toString()
+        : '—';
+    final healthCheckCountLabel = questSnapshot.hasData
+        ? quests
+              .where((quest) => quest.isHealthcare && quest.status == 'open')
+              .length
+              .toString()
+        : '—';
+
     return _sectionContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,7 +232,7 @@ class _HomeViewState extends State<HomeView>
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Active Need: Evening feeding needed near Roque Ruaño & Main Bldg.',
+                    'Open quests and upcoming schedules are listed below.',
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -228,7 +264,7 @@ class _HomeViewState extends State<HomeView>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '4',
+                        feedingCountLabel,
                         style: GoogleFonts.inter(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
@@ -262,7 +298,7 @@ class _HomeViewState extends State<HomeView>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '2',
+                        healthCheckCountLabel,
                         style: GoogleFonts.inter(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
@@ -343,7 +379,21 @@ class _HomeViewState extends State<HomeView>
   Widget _buildPreviewList({
     required Key key,
     required List<_PreviewRecord> records,
+    required String emptyMessage,
   }) {
+    if (records.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            emptyMessage,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(fontSize: 12, color: _black),
+          ),
+        ),
+      );
+    }
+
     return ListView.builder(
       key: key,
       padding: EdgeInsets.zero,
@@ -359,7 +409,123 @@ class _HomeViewState extends State<HomeView>
     );
   }
 
-  Widget _buildQuestsAndShiftsContainer() {
+  Widget _buildPreviewStatus(String message, {bool isLoading = false}) {
+    if (isLoading) {
+      return const Center(child: CircularProgressIndicator(color: _yellow));
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.inter(fontSize: 12, color: _black),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuestPreview(
+    AsyncSnapshot<List<QuestModel>> snapshot, {
+    required bool healthCheck,
+  }) {
+    if (snapshot.hasError) {
+      return _buildPreviewStatus('Could not load quests: ${snapshot.error}');
+    }
+    if (snapshot.connectionState == ConnectionState.waiting &&
+        !snapshot.hasData) {
+      return _buildPreviewStatus('Loading quests...', isLoading: true);
+    }
+
+    final visibleQuests = (snapshot.data ?? []).where((quest) {
+      if (healthCheck) {
+        return quest.isHealthcare && quest.status == 'open';
+      }
+
+      final isMine =
+          quest.status == 'claimed' &&
+          quest.claimedByUid == widget.currentUser.uid;
+      return !quest.isHealthcare && (quest.status == 'open' || isMine);
+    }).toList();
+
+    final records = visibleQuests.map((quest) {
+      final time = quest.scheduledStart ?? quest.deadlineAt;
+      final timing = _formatDateTime(context, time);
+      final location = [
+        if (quest.zoneName.isNotEmpty) quest.zoneName,
+        if (quest.petName?.isNotEmpty == true) quest.petName!,
+      ].join(' • ');
+      final isMine = quest.status == 'claimed';
+
+      return _PreviewRecord(
+        title: quest.title,
+        subtitle: [
+          if (location.isNotEmpty) location,
+          quest.scheduledStart == null ? 'Until $timing' : timing,
+        ].join(' • '),
+        badgeText: healthCheck
+            ? 'Open'
+            : isMine
+            ? 'In Progress'
+            : '+${quest.rewardPoints} pts',
+      );
+    }).toList();
+
+    return _buildPreviewList(
+      key: PageStorageKey(healthCheck ? 'health-checks' : 'active-quests'),
+      records: records,
+      emptyMessage: healthCheck
+          ? 'No open health checks right now.'
+          : 'No active quests right now.',
+    );
+  }
+
+  Widget _buildShiftPreview(AsyncSnapshot<List<ShiftModel>> snapshot) {
+    if (snapshot.hasError) {
+      return _buildPreviewStatus('Could not load schedules: ${snapshot.error}');
+    }
+    if (snapshot.connectionState == ConnectionState.waiting &&
+        !snapshot.hasData) {
+      return _buildPreviewStatus('Loading schedules...', isLoading: true);
+    }
+
+    final upcomingShifts =
+        (snapshot.data ?? []).where((shift) => !shift.hasEnded).toList()
+          ..sort((a, b) => a.startTime.compareTo(b.startTime));
+
+    final records = upcomingShifts.map((shift) {
+      final start = _formatDateTime(context, shift.startTime);
+      final end = TimeOfDay.fromDateTime(shift.endTime).format(context);
+      final spots = shift.spotsRemaining;
+
+      return _PreviewRecord(
+        title: shift.title,
+        subtitle: [
+          '$start - $end',
+          if (shift.zoneName.isNotEmpty) shift.zoneName,
+          '$spots spot${spots == 1 ? '' : 's'} left',
+        ].join(' • '),
+        badgeText: shift.isFull ? 'Full' : 'Open',
+      );
+    }).toList();
+
+    return _buildPreviewList(
+      key: const PageStorageKey('upcoming-shifts'),
+      records: records,
+      emptyMessage: 'No upcoming schedules right now.',
+    );
+  }
+
+  String _formatDateTime(BuildContext context, DateTime value) {
+    final date = MaterialLocalizations.of(context).formatShortDate(value);
+    final time = TimeOfDay.fromDateTime(value).format(context);
+    return '$date • $time';
+  }
+
+  Widget _buildQuestsAndShiftsContainer(
+    AsyncSnapshot<List<QuestModel>> questSnapshot,
+  ) {
     return _sectionContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -396,56 +562,18 @@ class _HomeViewState extends State<HomeView>
           const SizedBox(height: 12),
           SizedBox(
             height: 220,
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildPreviewList(
-                  key: const PageStorageKey('active-quests'),
-                  records: const [
-                    _PreviewRecord(
-                      title: 'Morning Feeding - Lovers Lane',
-                      subtitle: 'Assigned to you • 7:30 AM',
-                      badgeText: '+15 pts',
-                    ),
-                    _PreviewRecord(
-                      title: 'Water Bowl Refill - Arch of the Centuries',
-                      subtitle: 'In Progress • 10:00 AM',
-                      badgeText: '+10 pts',
-                    ),
+            child: StreamBuilder<List<ShiftModel>>(
+              stream: _shiftsStream,
+              builder: (context, shiftSnapshot) {
+                return TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildQuestPreview(questSnapshot, healthCheck: false),
+                    _buildShiftPreview(shiftSnapshot),
+                    _buildQuestPreview(questSnapshot, healthCheck: true),
                   ],
-                ),
-                _buildPreviewList(
-                  key: const PageStorageKey('upcoming-shifts'),
-                  records: const [
-                    _PreviewRecord(
-                      title: 'Afternoon Patrol - Main Building',
-                      subtitle: 'Tomorrow • 2:00 PM - 4:00 PM',
-                      badgeText: 'Confirmed',
-                    ),
-                    _PreviewRecord(
-                      title: 'Weekend Feeding - Quadricentennial Park',
-                      subtitle: 'Sat, Nov 28 • 8:00 AM - 9:30 AM',
-                      badgeText: 'Open',
-                    ),
-                  ],
-                ),
-                _buildPreviewList(
-                  key: const PageStorageKey('health-checks'),
-                  records: const [
-                    _PreviewRecord(
-                      title: 'Administer Medicine - MingMing',
-                      subtitle:
-                          'Roque Ruaño Building: Tomorrow • 9:00 AM - 10:00 AM',
-                      badgeText: 'Open',
-                    ),
-                    _PreviewRecord(
-                      title: 'Bring to The Vet - Pia',
-                      subtitle: 'St. Raymunds: Sat, Dec 5 • 10:00 AM - 11:00 AM',
-                      badgeText: 'Open',
-                    ),
-                  ],
-                ),
-              ],
+                );
+              },
             ),
           ),
         ],
@@ -927,9 +1055,17 @@ class _HomeViewState extends State<HomeView>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildQuickStatusContainer(),
-            const SizedBox(height: 16),
-            _buildQuestsAndShiftsContainer(),
+            StreamBuilder<List<QuestModel>>(
+              stream: _questsStream,
+              builder: (context, questSnapshot) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildQuickStatusContainer(questSnapshot),
+                  const SizedBox(height: 16),
+                  _buildQuestsAndShiftsContainer(questSnapshot),
+                ],
+              ),
+            ),
             const SizedBox(height: 16),
             _buildCampaignsContainer(),
             const SizedBox(height: 20),
