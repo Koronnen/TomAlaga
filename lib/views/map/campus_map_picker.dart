@@ -56,6 +56,7 @@ class CampusMapPickerField extends StatelessWidget {
   final String pinTitle;
   final String overlayTitle;
   final String? errorText;
+  final String? pinImageUrl; // optional cat photo for the preview marker
 
   const CampusMapPickerField({
     super.key,
@@ -67,6 +68,7 @@ class CampusMapPickerField extends StatelessWidget {
     this.pinTitle = 'Pinned Spot',
     this.overlayTitle = 'Pin Campus Location',
     this.errorText,
+    this.pinImageUrl,
   });
 
   List<MapPinModel> get _previewPins {
@@ -83,6 +85,7 @@ class CampusMapPickerField extends StatelessWidget {
         mapX: value!.mapX,
         mapY: value!.mapY,
         subtitle: '',
+        imageUrl: pinImageUrl,
         updatedAt: DateTime.now(),
       ),
     ];

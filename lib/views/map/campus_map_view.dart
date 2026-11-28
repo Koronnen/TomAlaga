@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../../controllers/map_controller.dart';
 import '../../models/map_pin_model.dart';
 import '../../models/pet_model.dart';
+import '../../models/sighting_model.dart';
 import 'campus_map_canvas.dart';
 import 'campus_map_picker.dart';
+import 'log_sighting_sheet.dart';
 
 class CampusMapView extends StatefulWidget {
   const CampusMapView({super.key});
@@ -85,6 +87,7 @@ class _CampusMapViewState extends State<CampusMapView> {
     );
   }
 
+  /// Quick update: move a cat's pin without writing a sighting record.
   Future<void> _startSightingPinUpdate(PetModel pet, MapPinModel pin) async {
     if (pet.id == null) return;
 
@@ -124,6 +127,24 @@ class _CampusMapViewState extends State<CampusMapView> {
     }
   }
 
+  /// Full Log Sighting flow (cat + pin + notes + optional photo).
+  Future<void> _openLogSighting({PetModel? initialPet}) async {
+    if (_controller.verifiedPets.isEmpty) {
+      _showMessage('No verified cats to log a sighting for yet.');
+      return;
+    }
+    final message = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => LogSightingSheet(
+        controller: _controller,
+        initialPet: initialPet,
+      ),
+    );
+    if (message != null) _showMessage(message);
+  }
+
   void _handlePinTap(MapPinModel pin) {
     if (pin.type == PinType.cat) {
       final pet = _controller.getPetById(pin.linkedPetId);
@@ -140,7 +161,7 @@ class _CampusMapViewState extends State<CampusMapView> {
       context: context,
       isScrollControlled: true,
       builder: (sheetCtx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -218,11 +239,32 @@ class _CampusMapViewState extends State<CampusMapView> {
               FilledButton.icon(
                 onPressed: () {
                   Navigator.pop(sheetCtx);
+                  _openLogSighting(initialPet: pet);
+                },
+                icon: const Icon(Icons.add_location_alt),
+                label: const Text('Log Sighting'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetCtx);
                   _startSightingPinUpdate(pet, pin);
                 },
                 icon: const Icon(Icons.edit_location_alt),
-                label: const Text('Update Sighting Pin'),
+                label: const Text('Quick Update Pin'),
               ),
+              if (pet.id != null) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Recent Sightings',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                _RecentSightingsList(
+                  controller: _controller,
+                  petId: pet.id!,
+                ),
+              ],
             ],
           ),
         ),
@@ -263,11 +305,27 @@ class _CampusMapViewState extends State<CampusMapView> {
 
         return Scaffold(
           appBar: AppBar(title: const Text('UST Campus Map')),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () =>
-                _controller.togglePlacementMode(type: PinType.bowl),
-            icon: Icon(isPlacing ? Icons.close : Icons.rice_bowl),
-            label: Text(isPlacing ? 'Cancel' : 'Drop Bowl'),
+          floatingActionButton: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (!isPlacing) ...[
+                FloatingActionButton.extended(
+                  heroTag: 'log_sighting_fab',
+                  onPressed: () => _openLogSighting(),
+                  icon: const Icon(Icons.add_location_alt),
+                  label: const Text('Log Sighting'),
+                ),
+                const SizedBox(height: 12),
+              ],
+              FloatingActionButton.extended(
+                heroTag: 'drop_bowl_fab',
+                onPressed: () =>
+                    _controller.togglePlacementMode(type: PinType.bowl),
+                icon: Icon(isPlacing ? Icons.close : Icons.rice_bowl),
+                label: Text(isPlacing ? 'Cancel' : 'Drop Bowl'),
+              ),
+            ],
           ),
           body: Column(
             children: [
@@ -343,6 +401,101 @@ class _CampusMapViewState extends State<CampusMapView> {
               ),
             ],
           ),
+        );
+      },
+    );
+  }
+}
+
+/// Compact "Recent Sightings" list (latest 5) for one cat.
+class _RecentSightingsList extends StatefulWidget {
+  final MapController controller;
+  final String petId;
+
+  const _RecentSightingsList({required this.controller, required this.petId});
+
+  @override
+  State<_RecentSightingsList> createState() => _RecentSightingsListState();
+}
+
+class _RecentSightingsListState extends State<_RecentSightingsList> {
+  late final Stream<List<SightingModel>> _stream =
+      widget.controller.streamRecentSightings(widget.petId, limit: 5);
+
+  String _relativeTime(DateTime? time) {
+    if (time == null) return 'just now';
+    final diff = DateTime.now().difference(time);
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${time.year}-${two(time.month)}-${two(time.day)}';
+  }
+
+  Widget _thumb(SightingModel s) {
+    const size = 44.0;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: s.hasPhoto
+            ? Image.network(
+                s.photoUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.visibility, size: 22),
+              )
+            : const Icon(Icons.visibility, size: 22),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<SightingModel>>(
+      stream: _stream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Text(
+            'Could not load recent sightings: ${snapshot.error}',
+            style: Theme.of(context).textTheme.bodySmall,
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        final sightings = snapshot.data!;
+        if (sightings.isEmpty) {
+          return const Text('No sightings logged yet.');
+        }
+        return Column(
+          children: sightings.map((s) {
+            return ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: _thumb(s),
+              title: Text(s.location.isNotEmpty ? s.location : 'Campus'),
+              subtitle: Text(
+                s.notes.isNotEmpty
+                    ? '${s.notes}\n${_relativeTime(s.createdAt)}'
+                    : _relativeTime(s.createdAt),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              isThreeLine: s.notes.isNotEmpty,
+            );
+          }).toList(),
         );
       },
     );

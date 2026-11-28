@@ -48,6 +48,7 @@ class MapPinModel {
   final double mapY;
   final String subtitle;
   final String? linkedPetId;
+  final String? imageUrl;
   final bool needsHealthCheck;
   final DateTime updatedAt;
 
@@ -62,6 +63,7 @@ class MapPinModel {
     required this.mapY,
     required this.subtitle,
     this.linkedPetId,
+    this.imageUrl,
     this.needsHealthCheck = false,
     required this.updatedAt,
   });

@@ -88,6 +88,38 @@ class _CampusMapCanvasState extends State<CampusMapCanvas> {
     }
   }
 
+  static const double _catMarkerSize = 40;
+
+  Widget _buildPinMarker(MapPinModel pin) {
+    final x = pin.mapX * _mapSize;
+    final y = pin.mapY * _mapSize;
+
+    if (pin.type == PinType.bowl) {
+      return Positioned(
+        left: x - 16,
+        top: y - 32,
+        child: GestureDetector(
+          onTap: () => widget.onPinTap?.call(pin),
+          child: Icon(
+            Icons.rice_bowl,
+            color: Colors.blue.shade700,
+            size: 32,
+          ),
+        ),
+      );
+    }
+
+    // Cat markers are circular photo avatars centered on the sighting spot.
+    return Positioned(
+      left: x - _catMarkerSize / 2,
+      top: y - _catMarkerSize / 2,
+      child: GestureDetector(
+        onTap: () => widget.onPinTap?.call(pin),
+        child: _CatPhotoMarker(pin: pin, size: _catMarkerSize),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isPlacing = widget.placementMode != PinPlacementMode.none;
@@ -121,67 +153,52 @@ class _CampusMapCanvasState extends State<CampusMapCanvas> {
 
         return Stack(
           children: [
-            Center(
-              child: InteractiveViewer(
-                transformationController: _transformController,
-                boundaryMargin: EdgeInsets.all(_mapSize / 2),
-                minScale: 1.0,
-                maxScale: 5.0,
-                constrained: false,
-                child: SizedBox(
-                  width: _mapSize,
-                  height: _mapSize,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapUp: widget.placementMode == PinPlacementMode.tapToPin
-                        ? (details) {
-                            final nx = (details.localPosition.dx / _mapSize)
-                                .clamp(0.0, 1.0);
-                            final ny = (details.localPosition.dy / _mapSize)
-                                .clamp(0.0, 1.0);
-                            widget.onDraftChanged?.call(nx, ny);
-                          }
-                        : null,
-                    child: Stack(
-                      children: [
-                        RepaintBoundary(
-                          child: Image.asset(
-                            widget.mapPath,
-                            width: _mapSize,
-                            height: _mapSize,
-                            fit: BoxFit.fill,
+            InteractiveViewer(
+              transformationController: _transformController,
+              boundaryMargin: EdgeInsets.symmetric(
+                horizontal: _viewportWidth / 2,
+                vertical: _viewportHeight / 2,
+              ),
+              minScale: 1.0,
+              maxScale: 5.0,
+              constrained: false,
+              child: SizedBox(
+                width: _mapSize,
+                height: _mapSize,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: widget.placementMode == PinPlacementMode.tapToPin
+                      ? (details) {
+                          final nx = (details.localPosition.dx / _mapSize)
+                              .clamp(0.0, 1.0);
+                          final ny = (details.localPosition.dy / _mapSize)
+                              .clamp(0.0, 1.0);
+                          widget.onDraftChanged?.call(nx, ny);
+                        }
+                      : null,
+                  child: Stack(
+                    children: [
+                      RepaintBoundary(
+                        child: Image.asset(
+                          widget.mapPath,
+                          width: _mapSize,
+                          height: _mapSize,
+                          fit: BoxFit.fill,
+                        ),
+                      ),
+                      ...widget.pins.map(_buildPinMarker),
+                      if (widget.placementMode == PinPlacementMode.tapToPin &&
+                          widget.draftPin != null)
+                        Positioned(
+                          left: widget.draftPin!.mapX * _mapSize - 18,
+                          top: widget.draftPin!.mapY * _mapSize - 36,
+                          child: const Icon(
+                            Icons.location_on,
+                            color: Colors.red,
+                            size: 36,
                           ),
                         ),
-                        ...widget.pins.map((pin) {
-                          final isBowl = pin.type == PinType.bowl;
-                          return Positioned(
-                            left: pin.mapX * _mapSize - 16,
-                            top: pin.mapY * _mapSize - 32,
-                            child: GestureDetector(
-                              onTap: () => widget.onPinTap?.call(pin),
-                              child: Icon(
-                                isBowl ? Icons.rice_bowl : Icons.pets,
-                                color: isBowl
-                                    ? Colors.blue.shade700
-                                    : Colors.deepOrange,
-                                size: 32,
-                              ),
-                            ),
-                          );
-                        }),
-                        if (widget.placementMode == PinPlacementMode.tapToPin &&
-                            widget.draftPin != null)
-                          Positioned(
-                            left: widget.draftPin!.mapX * _mapSize - 18,
-                            top: widget.draftPin!.mapY * _mapSize - 36,
-                            child: const Icon(
-                              Icons.location_on,
-                              color: Colors.red,
-                              size: 36,
-                            ),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -273,6 +290,93 @@ class _CampusMapCanvasState extends State<CampusMapCanvas> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Circular cat photo marker with a fallback paw avatar and a small
+/// badge when the cat is due for its 7-day check-in.
+class _CatPhotoMarker extends StatelessWidget {
+  final MapPinModel pin;
+  final double size;
+
+  const _CatPhotoMarker({required this.pin, required this.size});
+
+  Widget _fallback() {
+    return Container(
+      width: size,
+      height: size,
+      color: Colors.deepOrange.shade100,
+      alignment: Alignment.center,
+      child: Icon(Icons.pets, color: Colors.deepOrange, size: size * 0.55),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String? url = pin.imageUrl;
+    final hasUrl = url != null && url.isNotEmpty;
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white,
+              border: Border.all(
+                color: pin.needsHealthCheck ? Colors.deepOrange : Colors.white,
+                width: 2.5,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black38,
+                  blurRadius: 4,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: ClipOval(
+              child: hasUrl
+                  ? Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      width: size,
+                      height: size,
+                      cacheWidth: 120,
+                      errorBuilder: (_, __, ___) => _fallback(),
+                      loadingBuilder: (context, child, progress) =>
+                          progress == null ? child : _fallback(),
+                    )
+                  : _fallback(),
+            ),
+          ),
+          if (pin.needsHealthCheck)
+            Positioned(
+              right: -3,
+              top: -3,
+              child: Container(
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  color: Colors.deepOrange,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                child: const Icon(
+                  Icons.priority_high,
+                  size: 11,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
