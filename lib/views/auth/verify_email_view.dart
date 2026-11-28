@@ -1,9 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../../controllers/auth_controller.dart';
-import '../home_view.dart';
 
 class VerifyEmailView extends StatefulWidget {
   final AuthController controller;
@@ -36,11 +37,6 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
     final verified = await widget.controller.checkEmailVerifiedAndSaveProfile();
     if (verified && mounted) {
       _timer?.cancel();
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => HomeView(controller: widget.controller),
-        ),
-      );
     }
   }
 
@@ -59,7 +55,14 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
       extendBodyBehindAppBar: true,
       backgroundColor: const Color(0xFFFEC00F),
       appBar: AppBar(
-        title: Text('TomAlaga Verify Email', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
+        title: Text(
+          'TomAlaga Verify Email',
+          style: GoogleFonts.inter(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
+          ),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
@@ -73,7 +76,10 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 32,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(24),
@@ -86,25 +92,39 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                           Text(
                             'Verify Your Email',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black),
+                            style: GoogleFonts.inter(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
                           ),
                           const SizedBox(height: 16),
                           Text(
                             'Verification link sent to:',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(fontSize: 16, color: Colors.black),
+                            style: GoogleFonts.inter(
+                              fontSize: 16,
+                              color: Colors.black,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             email,
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black),
+                            style: GoogleFonts.inter(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
                           ),
                           const SizedBox(height: 28),
                           Text(
                             'Click the link in your inbox, then wait 3s or tap below.',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(fontSize: 15, color: Colors.black),
+                            style: GoogleFonts.inter(
+                              fontSize: 15,
+                              color: Colors.black,
+                            ),
                           ),
                           const SizedBox(height: 16),
                           Align(
@@ -116,13 +136,25 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: const Color(0xFFFEC00F),
                                     foregroundColor: Colors.black,
-                                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
-                                    side: const BorderSide(color: Colors.black, width: 1),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                      horizontal: 20,
+                                    ),
+                                    side: const BorderSide(
+                                      color: Colors.black,
+                                      width: 1,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(50),
+                                    ),
                                   ),
                                   child: Text(
                                     "I've Verified My Email",
-                                    style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black),
+                                    style: GoogleFonts.inter(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.black,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -131,9 +163,14 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                                   child: Text(
                                     _canResend ? 'Resend Email' : 'Wait 30s...',
                                     style: GoogleFonts.inter(
-                                      fontSize: 15, fontWeight: FontWeight.bold,
-                                      color: _canResend ? Colors.black : Colors.grey,
-                                      decoration: _canResend ? TextDecoration.underline : TextDecoration.none,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                      color: _canResend
+                                          ? Colors.black
+                                          : Colors.grey,
+                                      decoration: _canResend
+                                          ? TextDecoration.underline
+                                          : TextDecoration.none,
                                     ),
                                   ),
                                 ),
