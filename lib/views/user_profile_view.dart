@@ -168,10 +168,6 @@ class _UserProfileState extends State<UserProfile> {
                         style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        'Account Status: ${user.status}',
-                        style: GoogleFonts.inter(fontSize: 12, color: Colors.black87),
-                      ),
                     ],
                   ),
                 ),

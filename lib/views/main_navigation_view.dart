@@ -65,6 +65,11 @@ class _MainNavigationState extends State<MainNavigation>{
               label: '',
             ),
             BottomNavigationBarItem(
+              icon: _navBubble(Icons.star_border_outlined, isActive: false),
+              activeIcon: _navBubble(Icons.star, isActive: true),
+              label: '',
+            ),
+            BottomNavigationBarItem(
               icon: _navBubble(Icons.map_outlined, isActive: false),
               activeIcon: _navBubble(Icons.map, isActive: true),
               label: '',
