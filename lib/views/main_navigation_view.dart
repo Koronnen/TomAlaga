@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/quest_controller.dart';
 import '../controllers/shift_controller.dart';
+import '../models/admin_user_model.dart';
 import '../models/user_model.dart';
+import 'admin/admin_console_view.dart';
 import 'home_view.dart';
 import 'map/campus_map_view.dart';
 import 'pet_registration_view.dart';
@@ -21,11 +23,26 @@ class MainNavigation extends StatefulWidget {
 
 class _MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
+  bool _showAdminConsole = false;
   final AuthController _authController = AuthController();
   final QuestController _questController = QuestController();
   final ShiftController _shiftController = ShiftController();
 
-  late final List<Widget> _pages = [
+  bool get _canOpenAdminConsole =>
+      widget.currentUser.isStaff && !widget.currentUser.isSuspended;
+
+  AdminUserModel get _currentStaffUser => AdminUserModel(
+    uid: widget.currentUser.uid,
+    email: widget.currentUser.email,
+    fullName: widget.currentUser.email.split('@').first.replaceAll('.', ' '),
+    role: widget.currentUser.role,
+    careIndex: widget.currentUser.careIndex,
+    completedQuestsCount: widget.currentUser.completedQuestsCount,
+    isSuspended: widget.currentUser.isSuspended,
+    createdAt: DateTime.now(),
+  );
+
+  List<Widget> get _pages => [
     HomeView(controller: _authController),
     QuestsScreen(
       currentUser: widget.currentUser,
@@ -34,7 +51,12 @@ class _MainNavigationState extends State<MainNavigation> {
     ),
     const CampusMapView(),
     const PetRegistrationView(),
-    UserProfile(controller: _authController),
+    UserProfile(
+      controller: _authController,
+      onOpenAdminConsole: _canOpenAdminConsole
+          ? () => setState(() => _showAdminConsole = true)
+          : null,
+    ),
   ];
 
   @override
@@ -58,7 +80,20 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      body: Stack(
+        children: [
+          Offstage(
+            offstage: _showAdminConsole && _canOpenAdminConsole,
+            child: IndexedStack(index: _currentIndex, children: _pages),
+          ),
+          if (_showAdminConsole && _canOpenAdminConsole)
+            AdminConsoleView(
+              currentStaffUser: _currentStaffUser,
+              questController: _questController,
+              onClose: () => setState(() => _showAdminConsole = false),
+            ),
+        ],
+      ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: Colors.black, width: 1.5)),
@@ -66,7 +101,10 @@ class _MainNavigationState extends State<MainNavigation> {
         child: BottomNavigationBar(
           type: BottomNavigationBarType.fixed,
           currentIndex: _currentIndex,
-          onTap: (index) => setState(() => _currentIndex = index),
+          onTap: (index) => setState(() {
+            _showAdminConsole = false;
+            _currentIndex = index;
+          }),
           backgroundColor: Colors.white,
           selectedItemColor: const Color(0xFFFEC00F),
           unselectedItemColor: Colors.black54,
