@@ -440,8 +440,7 @@ class _HomeViewState extends State<HomeView>
                     ),
                     _PreviewRecord(
                       title: 'Bring to The Vet - Pia',
-                      subtitle:
-                          'St. Raymunds: Sat, Dec 5 • 10:00 AM - 11:00 AM',
+                      subtitle: 'St. Raymunds: Sat, Dec 5 • 10:00 AM - 11:00 AM',
                       badgeText: 'Open',
                     ),
                   ],
