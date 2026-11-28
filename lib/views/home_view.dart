@@ -2,18 +2,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tomalaga/views/auth/login_view.dart';
+
 import '../controllers/auth_controller.dart';
-import '../controllers/home_controller.dart';
+import '../controllers/campaign_controller.dart';
 import '../models/campaign_model.dart';
 import '../views/test_campaign_view.dart';
 
 class HomeView extends StatefulWidget {
   final AuthController controller;
 
-  const HomeView({
-    super.key,
-    required this.controller,
-  });
+  const HomeView({super.key, required this.controller});
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -21,7 +19,7 @@ class HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<HomeView>
     with SingleTickerProviderStateMixin {
-  final HomeController _homeController = HomeController();
+  final CampaignController _homeController = CampaignController();
   late final TabController _tabController;
 
   final Map<String, TextEditingController> _amountControllers = {};
@@ -31,7 +29,7 @@ class _HomeViewState extends State<HomeView>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
   }
 
   TextEditingController _amountCtrlFor(String key) {
@@ -75,8 +73,10 @@ class _HomeViewState extends State<HomeView>
   ButtonStyle _buttonStyle({
     Color backgroundColor = Colors.white,
     Color foregroundColor = Colors.black,
-    EdgeInsetsGeometry padding =
-        const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
+      horizontal: 16,
+      vertical: 10,
+    ),
   }) {
     return ElevatedButton.styleFrom(
       backgroundColor: backgroundColor,
@@ -87,10 +87,7 @@ class _HomeViewState extends State<HomeView>
         borderRadius: BorderRadius.circular(50),
         side: const BorderSide(color: Colors.black),
       ),
-      textStyle: GoogleFonts.inter(
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-      ),
+      textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
     );
   }
 
@@ -140,8 +137,10 @@ class _HomeViewState extends State<HomeView>
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEC00F),
                   borderRadius: BorderRadius.circular(50),
@@ -169,8 +168,11 @@ class _HomeViewState extends State<HomeView>
             ),
             child: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded,
-                    color: Colors.black, size: 22),
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  color: Colors.black,
+                  size: 22,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -199,8 +201,11 @@ class _HomeViewState extends State<HomeView>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.restaurant_outlined,
-                          color: Colors.black, size: 20),
+                      const Icon(
+                        Icons.restaurant_outlined,
+                        color: Colors.black,
+                        size: 20,
+                      ),
                       const SizedBox(height: 6),
                       Text(
                         '4',
@@ -233,8 +238,11 @@ class _HomeViewState extends State<HomeView>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.medical_services_outlined,
-                          color: Colors.black, size: 20),
+                      const Icon(
+                        Icons.medical_services_outlined,
+                        color: Colors.black,
+                        size: 20,
+                      ),
                       const SizedBox(height: 6),
                       Text(
                         '2',
@@ -292,10 +300,7 @@ class _HomeViewState extends State<HomeView>
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: Colors.black87,
-                  ),
+                  style: GoogleFonts.inter(fontSize: 12, color: Colors.black87),
                 ),
               ],
             ),
@@ -347,12 +352,14 @@ class _HomeViewState extends State<HomeView>
               labelColor: Colors.black,
               unselectedLabelColor: Colors.black54,
               labelStyle: GoogleFonts.inter(
-                fontSize: 13,
+                fontSize: 11,
                 fontWeight: FontWeight.bold,
               ),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 2),
               tabs: const [
                 Tab(text: 'Active Quests'),
                 Tab(text: 'Upcoming Shifts'),
+                Tab(text: 'Health Check'),
               ],
             ),
           ),
@@ -386,6 +393,20 @@ class _HomeViewState extends State<HomeView>
                     _previewTile(
                       title: 'Weekend Feeding - Quadricentennial Park',
                       subtitle: 'Sat, Nov 28 • 8:00 AM - 9:30 AM',
+                      badgeText: 'Open',
+                    ),
+                  ],
+                ),
+                Column(
+                  children: [
+                    _previewTile(
+                      title: 'Administer Medicine - MingMing',
+                      subtitle: 'Roque Ruaño Building: Tomorrow • 9:00 AM - 10:00 AM',
+                      badgeText: 'Open',
+                    ),
+                    _previewTile(
+                      title: 'Bring to The Vet - Pia',
+                      subtitle: 'St. Raymunds: Sat, Dec 5 • 10:00 AM - 11:00 AM',
                       badgeText: 'Open',
                     ),
                   ],
@@ -464,8 +485,10 @@ class _HomeViewState extends State<HomeView>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child:
-                Text('Cancel', style: GoogleFonts.inter(color: Colors.black87)),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.inter(color: Colors.black87),
+            ),
           ),
           ElevatedButton(
             style: _buttonStyle(backgroundColor: const Color(0xFFC8E6C9)),
@@ -494,8 +517,9 @@ class _HomeViewState extends State<HomeView>
     final progress = (isDonation && campaign.goalAmount > 0)
         ? (campaign.raisedAmount / campaign.goalAmount).clamp(0.0, 1.0)
         : 0.0;
-    final isSubmitting =
-        _homeController.submittingCampaignIds.contains(campaign.id);
+    final isSubmitting = _homeController.submittingCampaignIds.contains(
+      campaign.id,
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -523,8 +547,7 @@ class _HomeViewState extends State<HomeView>
               ),
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: isDonation
                       ? const Color(0xFFFEC00F)
@@ -557,8 +580,9 @@ class _HomeViewState extends State<HomeView>
                   value: progress,
                   minHeight: 8,
                   backgroundColor: const Color.fromARGB(255, 223, 223, 223),
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(Color(0xFFFEC00F)),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Color(0xFFFEC00F),
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
@@ -619,8 +643,10 @@ class _HomeViewState extends State<HomeView>
               child: ElevatedButton(
                 style: _buttonStyle(
                   backgroundColor: const Color(0xFFC8E6C9),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                 ),
                 onPressed: () => _openAdoptDialog(campaign),
                 child: const Text('Inquire / Adopt'),
@@ -637,8 +663,8 @@ class _HomeViewState extends State<HomeView>
 
     final currentSelection =
         adoptionPets.any((p) => p.id == _selectedAdoptionPet?.id)
-            ? adoptionPets.firstWhere((p) => p.id == _selectedAdoptionPet?.id)
-            : adoptionPets.first;
+        ? adoptionPets.firstWhere((p) => p.id == _selectedAdoptionPet?.id)
+        : adoptionPets.first;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -714,8 +740,10 @@ class _HomeViewState extends State<HomeView>
             child: ElevatedButton(
               style: _buttonStyle(
                 backgroundColor: const Color(0xFFC8E6C9),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
               ),
               onPressed: () => _openAdoptDialog(currentSelection),
               child: const Text('Inquire / Adopt'),
@@ -775,10 +803,12 @@ class _HomeViewState extends State<HomeView>
                   }
 
                   final campaigns = snapshot.data ?? [];
-                  final donationCampaigns =
-                      campaigns.where((c) => c.isDonation).toList();
-                  final adoptionPets =
-                      campaigns.where((c) => c.isAdoption).toList();
+                  final donationCampaigns = campaigns
+                      .where((c) => c.isDonation)
+                      .toList();
+                  final adoptionPets = campaigns
+                      .where((c) => c.isAdoption)
+                      .toList();
 
                   if (donationCampaigns.isEmpty && adoptionPets.isEmpty) {
                     return Container(

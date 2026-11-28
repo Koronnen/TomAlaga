@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
 import '../../controllers/quest_controller.dart';
 import '../../controllers/shift_controller.dart';
 import '../../models/quest_model.dart';
@@ -51,7 +53,6 @@ class _QuestsScreenState extends State<QuestsScreen> {
       questId: quest.questId,
       uid: user.uid,
       email: user.email,
-      status: user.isSuspended ? 'suspended' : 'approved',
       role: user.role,
       careIndex: user.careIndex,
       isSuspended: user.isSuspended,
@@ -110,39 +111,46 @@ class _QuestsScreenState extends State<QuestsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: _ustCharcoal,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Quests',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            Text(
-              'Feeding & Healthcare Tasks',
-              style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA)),
-            ),
-          ],
+        title: Text(
+          'Quests',
+          style: GoogleFonts.inter(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
+          ),
         ),
         actions: [
+          if (user.isStaff && _selectedSegment == 1)
+            IconButton(
+              onPressed: _openCoordinatorCreator,
+              tooltip: 'Post / Schedule',
+              icon: const Icon(Icons.add_rounded),
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0xFFFEC00F),
+                foregroundColor: Colors.black,
+                side: const BorderSide(color: Colors.black),
+              ),
+            ),
           Container(
             margin: const EdgeInsets.only(right: 16, top: 10, bottom: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: _ustGold.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: _ustGold.withValues(alpha: 0.5)),
+              color: const Color(0xFFFEC00F),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.black),
             ),
             child: Row(
               children: [
-                const Icon(Icons.bolt_rounded, color: _ustGold, size: 16),
+                const Icon(Icons.bolt_rounded, color: Colors.black, size: 16),
                 const SizedBox(width: 4),
                 Text(
                   '${user.careIndex} pts',
                   style: const TextStyle(
-                    color: _ustGold,
+                    color: Colors.black,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
                   ),
@@ -152,7 +160,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
           ),
         ],
       ),
-      floatingActionButton: user.isStaff
+      floatingActionButton: user.isStaff && _selectedSegment == 0
           ? FloatingActionButton.extended(
               onPressed: _openCoordinatorCreator,
               backgroundColor: _ustCharcoal,
@@ -173,7 +181,11 @@ class _QuestsScreenState extends State<QuestsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(
                 children: [
-                  Icon(Icons.block_rounded, color: Colors.red.shade700, size: 18),
+                  Icon(
+                    Icons.block_rounded,
+                    color: Colors.red.shade700,
+                    size: 18,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -189,7 +201,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               ),
             ),
 
-          // Primary Mode Switcher + Category Filters
+          // mde switcher
           Container(
             color: Colors.white,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -267,8 +279,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
                       final filteredShifts = _categoryFilter == 'all'
                           ? allShifts
                           : allShifts
-                              .where((s) => s.category == _categoryFilter)
-                              .toList();
+                                .where((s) => s.category == _categoryFilter)
+                                .toList();
 
                       return CinemaSeatCalendarView(
                         shifts: filteredShifts,
@@ -457,15 +469,16 @@ class _QuestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isHealth = quest.isHealthcare;
-    final badgeColor =
-        isHealth ? const Color(0xFF0D9488) : const Color(0xFFD97706);
+    final badgeColor = isHealth
+        ? const Color(0xFF0D9488)
+        : const Color(0xFFD97706);
 
     final remaining = quest.deadlineAt.difference(DateTime.now());
     final timeLabel = remaining.isNegative
         ? 'Expiring soon'
         : remaining.inHours >= 1
-            ? '${remaining.inHours}h ${remaining.inMinutes % 60}m left'
-            : '${remaining.inMinutes}m left';
+        ? '${remaining.inHours}h ${remaining.inMinutes % 60}m left'
+        : '${remaining.inMinutes}m left';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -486,8 +499,10 @@ class _QuestCard extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: badgeColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(6),
@@ -505,8 +520,10 @@ class _QuestCard extends StatelessWidget {
                 if (quest.isShiftLinked) ...[
                   const SizedBox(width: 6),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFF2563EB).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
@@ -558,14 +575,8 @@ class _QuestCard extends StatelessWidget {
                   label: quest.zoneName,
                 ),
                 if (quest.petName != null && quest.petName!.isNotEmpty)
-                  _MetaTag(
-                    icon: Icons.pets_rounded,
-                    label: quest.petName!,
-                  ),
-                _MetaTag(
-                  icon: Icons.schedule_rounded,
-                  label: timeLabel,
-                ),
+                  _MetaTag(icon: Icons.pets_rounded, label: quest.petName!),
+                _MetaTag(icon: Icons.schedule_rounded, label: timeLabel),
               ],
             ),
             if (quest.bowlLocations.isNotEmpty) ...[
@@ -594,8 +605,9 @@ class _QuestCard extends StatelessWidget {
                         backgroundColor: isMine
                             ? const Color(0xFF16A34A)
                             : const Color(0xFF18181B),
-                        foregroundColor:
-                            isMine ? Colors.white : const Color(0xFFF59E0B),
+                        foregroundColor: isMine
+                            ? Colors.white
+                            : const Color(0xFFF59E0B),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
