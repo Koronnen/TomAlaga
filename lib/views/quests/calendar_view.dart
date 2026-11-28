@@ -211,7 +211,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                 ),
               const SizedBox(height: 18),
 
-              // Action Controls based on user's slot status
+              // available actions based on their slot status
               if (myEntry != null && myEntry.status == 'reserved') ...[
                 SizedBox(
                   width: double.infinity,
@@ -317,7 +317,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
       );
     }
 
-    // Group shifts by seriesId so each schedule gets its own Cinema Seat Grid
+    // groups the shifts by seriesId so each of them gets their own seat grid
     final Map<String, List<ShiftModel>> grouped = {};
     for (final s in widget.shifts) {
       grouped.putIfAbsent(s.seriesId, () => []).add(s);
@@ -331,7 +331,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
 
     final sample = seriesShifts.first;
 
-    // Pad leading empty cells so columns align cleanly with Sun..Sat
+    // to make it more calendar-y
     final leadingBlanks = sample.startTime.weekday % 7;
     final totalCells = leadingBlanks + seriesShifts.length;
 
@@ -346,7 +346,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: seriesKeys.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (context, idx) {
                     final key = seriesKeys[idx];
                     final firstItem = grouped[key]!.first;
@@ -375,7 +375,6 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
               const SizedBox(height: 12),
             ],
 
-            // Series Banner
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -431,7 +430,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  // Legend
+                  // legend
                   const Wrap(
                     spacing: 12,
                     runSpacing: 6,
@@ -447,7 +446,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
             ),
             const SizedBox(height: 12),
 
-            // Weekday Header Row
+            // header row for weekdays
             Row(
               children: _weekdays
                   .map(
@@ -468,7 +467,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
             ),
             const SizedBox(height: 6),
 
-            // Cinema Seat Grid
+            // cinema seat grid
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -572,7 +571,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
           ],
         ),
 
-        // Floating Multi-Select Commit Bar
+        // multi select
         if (_stagedShiftIds.isNotEmpty)
           Positioned(
             left: 16,

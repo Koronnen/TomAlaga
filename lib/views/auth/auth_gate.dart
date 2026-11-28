@@ -1,14 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
 import '../../controllers/auth_controller.dart';
 import '../../controllers/care_index_controller.dart';
-import '../../controllers/quest_controller.dart';
-import '../../controllers/shift_controller.dart';
 import '../../models/user_model.dart';
-import '../quests/quests_view.dart';
 import 'landing_view.dart';
 import 'verify_email_view.dart';
-import '../home_view.dart';
+import '../main_navigation_view.dart';
 
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
@@ -20,8 +18,6 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   final _authController = AuthController();
   final _careIndexController = CareIndexController();
-  final _questController = QuestController();
-  final _shiftController = ShiftController();
 
   String? _profileUid;
   Stream<AppUser?>? _profileStream;
@@ -32,13 +28,6 @@ class _AuthGateState extends State<AuthGate> {
       _profileStream = _careIndexController.streamUser(uid);
     }
     return _profileStream!;
-  }
-
-  @override
-  void dispose() {
-    _questController.dispose();
-    _shiftController.dispose();
-    super.dispose();
   }
 
   @override
@@ -80,11 +69,7 @@ class _AuthGateState extends State<AuthGate> {
               );
             }
 
-            return QuestsScreen(
-              currentUser: appUser,
-              questController: _questController,
-              shiftController: _shiftController,
-            );
+            return MainNavigation(currentUser: appUser);
           },
         );
       },

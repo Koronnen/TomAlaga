@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../controllers/home_controller.dart';
+import '../controllers/campaign_controller.dart';
 import '../models/campaign_model.dart';
 
 class CampaignTestView extends StatefulWidget {
@@ -11,7 +11,7 @@ class CampaignTestView extends StatefulWidget {
 }
 
 class _CampaignTestViewState extends State<CampaignTestView> {
-  final HomeController _homeController = HomeController();
+  final CampaignController _homeController = CampaignController();
 
   String _selectedType = 'donation';
   String? _selectedExistingCatId;
