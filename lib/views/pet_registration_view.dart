@@ -1,10 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../controllers/pet_registration_controller.dart';
 import '../models/pet_model.dart';
-import '../views/auth/login_view.dart';
 import 'pet_detail_view.dart';
 import '../models/map_pin_model.dart';
 import '../utils/campus_map_landmark_constants.dart';

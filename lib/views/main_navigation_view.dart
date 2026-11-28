@@ -8,11 +8,6 @@ import '../views/home_view.dart';
 import '../views/map/campus_map_view.dart';
 import '../views/pet_registration_view.dart';
 import '../models/user_model.dart';
-import 'home_view.dart';
-import 'map/campus_map_view.dart';
-import 'pet_registration_view.dart';
-import 'quests/quests_view.dart';
-import 'user_profile_view.dart';
 
 class MainNavigation extends StatefulWidget {
   final AppUser currentUser;
