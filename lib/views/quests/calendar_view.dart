@@ -346,7 +346,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: seriesKeys.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (context, idx) {
                     final key = seriesKeys[idx];
                     final firstItem = grouped[key]!.first;

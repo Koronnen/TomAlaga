@@ -211,9 +211,9 @@ class QuestController extends ChangeNotifier {
         'quests/${quest.questId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
     try {
-      // 1. Upload compressed proof bytes to Supabase Storage (tomalaga-public)
+      // 1. Upload compressed proof bytes to Supabase Storage (TomAlaga-public)
       await _supabase.storage
-          .from('tomalaga-public')
+          .from('TomAlaga-public')
           .uploadBinary(
             storagePath,
             compressedImageBytes,
@@ -224,7 +224,7 @@ class QuestController extends ChangeNotifier {
           );
 
       final publicUrl = _supabase.storage
-          .from('tomalaga-public')
+          .from('TomAlaga-public')
           .getPublicUrl(storagePath);
 
       final questRef = _firestore.collection('quests').doc(quest.questId);
@@ -296,12 +296,182 @@ class QuestController extends ChangeNotifier {
     } catch (e) {
       // Roll back uploaded proof file if Firestore transaction failed
       try {
-        await _supabase.storage.from('tomalaga-public').remove([storagePath]);
+        await _supabase.storage.from('TomAlaga-public').remove([storagePath]);
       } catch (_) {}
 
       _errorMessage = e is StateError
           ? e.message
           : 'Failed to submit proof: $e';
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Coordinator/Admin action to reject invalid proof, claw back points/count,
+  /// log the audit diff, and reopen the quest ONLY if still within schedule.
+  Future<bool> rejectQuestProof({
+    required String questId,
+    required String staffUid,
+    required String staffEmail,
+    required String staffRole,
+    bool isStaffSuspended = false,
+    String reason = 'Invalid or unclear proof submission',
+  }) async {
+    final isStaff =
+        (staffRole == 'coordinator' || staffRole == 'admin') &&
+        !isStaffSuspended;
+    if (!isStaff) {
+      _errorMessage =
+          'Only active coordinators or admins can reject quest proof.';
+      notifyListeners();
+      return false;
+    }
+
+    _setLoading(true);
+    _errorMessage = null;
+
+    String? oldPhotoUrl;
+
+    try {
+      final questRef = _firestore.collection('quests').doc(questId);
+      final auditRef = _firestore.collection('audit_logs').doc();
+      final trimmedReason = reason.trim().isEmpty
+          ? 'Invalid or unclear proof submission'
+          : reason.trim();
+
+      await _firestore.runTransaction((tx) async {
+        // 1. Perform all Firestore reads before writes
+        final questSnap = await tx.get(questRef);
+        if (!questSnap.exists) {
+          throw StateError('Quest no longer exists.');
+        }
+
+        final quest = QuestModel.fromFirestore(questSnap);
+        if (quest.status != 'completed' || quest.claimedByUid == null) {
+          throw StateError(
+            'Only completed quests with an assigned volunteer can be rejected.',
+          );
+        }
+
+        final claimerUid = quest.claimedByUid!;
+        final userRef = _firestore.collection('users').doc(claimerUid);
+        final userSnap = await tx.get(userRef);
+
+        DocumentSnapshot<Map<String, dynamic>>? shiftSnap;
+        if (quest.isShiftLinked && quest.shiftId != null) {
+          shiftSnap = await tx.get(
+            _firestore.collection('shifts').doc(quest.shiftId!),
+          );
+        }
+
+        // 2. Check schedule window & exact reward clawback (25 shift / 20 standard)
+        final isWithinSchedule = DateTime.now().isBefore(quest.deadlineAt);
+        final pointsToRevoke = quest.rewardPoints;
+        oldPhotoUrl = quest.proofPhotoUrl;
+
+        // 3. Reopen if within schedule; otherwise mark terminal 'rejected'
+        if (isWithinSchedule) {
+          tx.update(questRef, {
+            'status': 'open',
+            'claimedByUid': null,
+            'claimedByEmail': null,
+            'proofPhotoUrl': null,
+            'proofNote': null,
+            'completedAt': null,
+            'lastRejectedBy': staffUid,
+            'lastRejectionReason': trimmedReason,
+          });
+        } else {
+          tx.update(questRef, {
+            'status': 'rejected',
+            'proofPhotoUrl': null,
+            'proofNote': null,
+            'completedAt': null,
+            'rejectedByUid': staffUid,
+            'rejectionReason': trimmedReason,
+            'rejectedAt': FieldValue.serverTimestamp(),
+          });
+        }
+
+        // 4. Clamped Care Index & completedQuestsCount clawback
+        int currentCareIndex = 0;
+        int nextCareIndex = 0;
+        int currentCompleted = 0;
+        int nextCompleted = 0;
+
+        if (userSnap.exists) {
+          final uData = userSnap.data() ?? {};
+          currentCareIndex = (uData['careIndex'] as num?)?.toInt() ?? 0;
+          currentCompleted =
+              (uData['completedQuestsCount'] as num?)?.toInt() ?? 0;
+
+          nextCareIndex = (currentCareIndex - pointsToRevoke).clamp(0, 999999);
+          nextCompleted = (currentCompleted - 1).clamp(0, 999999);
+
+          tx.update(userRef, {
+            'careIndex': nextCareIndex,
+            'completedQuestsCount': nextCompleted,
+          });
+        }
+
+        // 5. Sync parent shift volunteer slot if shift-linked
+        if (shiftSnap != null && shiftSnap.exists) {
+          final sData = shiftSnap.data()!;
+          final rawList = List<Map<String, dynamic>>.from(
+            (sData['volunteers'] as List<dynamic>? ?? []).map(
+              (e) => Map<String, dynamic>.from(e),
+            ),
+          );
+          for (final entry in rawList) {
+            if (entry['uid'] == claimerUid) {
+              entry['status'] = 'rejected';
+              if (isWithinSchedule) {
+                entry['linkedQuestId'] = null;
+              }
+            }
+          }
+          tx.update(shiftSnap.reference, {'volunteers': rawList});
+        }
+
+        // 6. Append immutable audit log entry
+        tx.set(auditRef, {
+          'action': 'REJECT_PROOF',
+          'actorUid': staffUid,
+          'actorEmail': staffEmail,
+          'targetUid': claimerUid,
+          'questId': questId,
+          'reopened': isWithinSchedule,
+          'reason': trimmedReason,
+          'diff': {
+            'before': {
+              'status': 'completed',
+              'careIndex': currentCareIndex,
+              'completedQuestsCount': currentCompleted,
+            },
+            'after': {
+              'status': isWithinSchedule ? 'open' : 'rejected',
+              'careIndex': nextCareIndex,
+              'completedQuestsCount': nextCompleted,
+            },
+          },
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      });
+
+      // 7. Best-effort cleanup of rejected proof photo in TomAlaga-public
+      if (oldPhotoUrl != null && oldPhotoUrl!.contains('/TomAlaga-public/')) {
+        final storagePath = oldPhotoUrl!.split('/TomAlaga-public/').last;
+        try {
+          await _supabase.storage.from('TomAlaga-public').remove([storagePath]);
+        } catch (_) {}
+      }
+
+      return true;
+    } catch (e) {
+      _errorMessage = e is StateError
+          ? e.message
+          : 'Failed to reject proof: $e';
       return false;
     } finally {
       _setLoading(false);
