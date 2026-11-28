@@ -1,6 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-
 import '../../controllers/auth_controller.dart';
 import '../../controllers/care_index_controller.dart';
 import '../../controllers/quest_controller.dart';
@@ -11,6 +10,7 @@ import '../admin/admin_console_view.dart';
 import '../quests/quests_view.dart';
 import 'landing_view.dart';
 import 'verify_email_view.dart';
+import '../home_view.dart';
 
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
@@ -60,7 +60,6 @@ class _AuthGateState extends State<AuthGate> {
         if (!firebaseUser.emailVerified) {
           return VerifyEmailView(controller: _authController);
         }
-
         return StreamBuilder<AppUser?>(
           stream: _streamProfile(firebaseUser.uid),
           builder: (context, profileSnapshot) {

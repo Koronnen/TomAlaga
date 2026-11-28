@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:tomalaga/views/auth/sign_up_view.dart';
+import 'package:tomalaga/views/main_navigation_view.dart';
 import '../../controllers/auth_controller.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'sign_up_view.dart';
+import 'verify_email_view.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -42,7 +44,20 @@ class _LoginViewState extends State<LoginView> {
       final user = FirebaseAuth.instance.currentUser;
       if (!mounted || user == null) return;
 
-      Navigator.of(context).pop();
+      if (!user.emailVerified) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => VerifyEmailView(controller: _authController),
+          ),
+        );
+        return;
+      }
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => MainNavigation(),
+        ),
+      );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -172,6 +187,9 @@ class _LoginViewState extends State<LoginView> {
                               fillColor: const Color.fromARGB(255, 223, 223, 223),
                               labelText: 'Enter your UST Email',
                               hintText: 'name.college@ust.edu.ph',
+                              
+                              labelStyle: GoogleFonts.inter(color: Colors.black87, fontSize: 14, fontWeight: FontWeight.w500,),
+                              hintStyle: GoogleFonts.inter(color: Colors.black54, fontSize: 12),
                               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.black)),
                               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.black)),
                               errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: const Color.fromARGB(255, 113, 3, 3))),
@@ -189,6 +207,7 @@ class _LoginViewState extends State<LoginView> {
                               filled: true,
                               fillColor: const Color.fromARGB(255, 223, 223, 223),
                               labelText: 'Enter your Password',
+                              labelStyle: GoogleFonts.inter(color: Colors.black87, fontSize: 14, fontWeight: FontWeight.w500),
                               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.black)),
                               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.black)),
                               errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: const Color.fromARGB(255, 113, 3, 3))),
@@ -221,7 +240,7 @@ class _LoginViewState extends State<LoginView> {
                               ),
                               child: _isLoading ? const SizedBox(
                                 height: 20, width: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2))
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFEC00F)))
                                 : Text('Log In', style: GoogleFonts.inter(fontSize: 18, color: Colors.black)),
                             ),
                           ),

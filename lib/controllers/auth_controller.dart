@@ -50,7 +50,7 @@ class AuthController {
   Future<void> signOut() async {
     await _auth.signOut();
   }
-
+  
   Future<void> signUp({
     required String email,
     required String password,

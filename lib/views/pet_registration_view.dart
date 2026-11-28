@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../controllers/pet_registration_controller.dart';
-import '../models/map_pin_model.dart';
 import '../models/pet_model.dart';
+import '../views/auth/login_view.dart';
+import '../models/map_pin_model.dart';
 import '../utils/campus_map_landmark_constants.dart';
 import 'map/campus_map_picker.dart';
 
@@ -82,7 +84,6 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                   subtitle: Text(
                     'Location: ${pet.location}\n'
                     'Description: ${pet.description}\n'
-                    'Status: ${pet.verificationStatus}',
                   ),
                 ),
               ),
@@ -168,30 +169,86 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     }
   }
 
+  InputDecoration _inputDecoration({required String label, String? hint}){
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      labelStyle: GoogleFonts.inter(color: Colors.black87, fontSize: 14, fontWeight: FontWeight.w500,),
+      hintStyle: GoogleFonts.inter(color: Colors.black54, fontSize: 12),
+      filled: true,
+      fillColor: const Color.fromARGB(87, 254, 190, 15),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.black54),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.black87),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color.fromARGB(255, 113, 3, 3)),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color.fromARGB(255, 113, 3, 3)),
+      ),
+    );
+  }
+
+  Widget _fieldLabel(String text){
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(text, style: GoogleFonts.inter(fontSize: 18, color: Colors.black)),
+    );
+  }
+
+  ButtonStyle _buttonStyle({Color backgroundColor = Colors.white}) {
+    return ElevatedButton.styleFrom(
+      backgroundColor: backgroundColor,
+      foregroundColor: Colors.black,
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(50),
+        side: const BorderSide(color: Colors.black),
+      ),
+    );
+  }
+
   Widget _buildRegisterTab() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       child: Form(
         key: _formKey,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            SizedBox(height: 10),
+            _fieldLabel("Enter the pet's name: "),
+            SizedBox(height: 2),
             TextFormField(
               controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Name'),
+              decoration: _inputDecoration(label: 'Name', hint: 'e.g. Mingming, Tiger'),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Name is required' : null,
             ),
+            SizedBox(height: 20),
+            _fieldLabel("Describe the animal: "),
+            SizedBox(height: 2),
             TextFormField(
               controller: _descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'Cat Introduction / Description',
-                hintText: 'Appearance, color/markings, personality, etc.',
+              decoration: _inputDecoration(
+                label: 'Introduction / Description',
+                hint: 'Appearance, color/markings, personality, etc.',
               ),
               minLines: 3,
               maxLines: 6,
               keyboardType: TextInputType.multiline,
             ),
+            SizedBox(height: 20),
+            _fieldLabel("Enter the location/area where it was found: "),
+            SizedBox(height: 2),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: CampusMapPickerField(
@@ -209,64 +266,82 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
             ),
             TextFormField(
               controller: _locationController,
-              decoration: const InputDecoration(
-                labelText: 'Location / Specific Spot',
-                hintText: 'Auto-filled from map pin; add spot details if needed',
+              decoration: _inputDecoration(
+                label: 'Location / Specific Spot',
+                hint: 'Auto-filled from map pin; add spot details if needed',
               ),
               onChanged: (_) => _locationWasAutoFilled = false,
               validator: (v) => (v == null || v.trim().isEmpty)
                   ? 'Location is required'
                   : null,
             ),
+            SizedBox(height: 20),
+            _fieldLabel("Neuter Status: "),
+            SizedBox(height: 2),
             DropdownButtonFormField<String>(
-              initialValue: _neutered,
-              decoration: const InputDecoration(labelText: 'Neutered'),
+              value: _neutered,
+              decoration: _inputDecoration(label: 'Neutered'),
               items: _neuteredOptions
-                  .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                  .map((s) => DropdownMenuItem(value: s, child: Text(s, style: GoogleFonts.inter(color: Colors.black, fontSize: 14))))
                   .toList(),
               onChanged: (v) => setState(() => _neutered = v ?? _neutered),
             ),
+            SizedBox(height: 20),
+            _fieldLabel("Vaccination Status: "),
+            SizedBox(height: 2),
             TextFormField(
               controller: _vaccinationController,
-              decoration: const InputDecoration(
-                labelText: 'Vaccination / Vaccines',
-                hintText: 'e.g. Anti-rabies, 2025 (leave blank if unknown)',
+              decoration: _inputDecoration(
+                label: 'Vaccination / Vaccines',
+                hint: 'e.g. Anti-rabies, 2025 (leave blank if Unknown)',
               ),
             ),
+            SizedBox(height: 20),
+            _fieldLabel("Enter their condition: "),
+            SizedBox(height: 2),
             TextFormField(
               controller: _conditionController,
-              decoration: const InputDecoration(
-                labelText: 'Condition',
-                hintText: 'Warnings: aggressive, pregnant, injured, etc.',
+              decoration: _inputDecoration(
+                label: 'Condition',
+                hint: 'Warnings: aggressive, pregnant, injured, etc.',
               ),
               minLines: 2,
               maxLines: 5,
               keyboardType: TextInputType.multiline,
             ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _controller.isLoading ? null : _controller.pickImage,
-              child: const Text('Upload Photo'),
+            const SizedBox(height: 30),
+            Center(
+              child: Column(
+                children: [
+                  ElevatedButton(
+                    onPressed: _controller.isLoading ? null : _controller.pickImage,
+                    style: _buttonStyle(),
+                    child: Text('Upload Photo', style: GoogleFonts.inter(color: Colors.black, fontSize: 14)),
+                  ),
+                  const SizedBox(height: 6),
+                  if (_controller.selectedImageBytes != null) ...[
+                    const SizedBox(height: 8),
+                    Image.memory(_controller.selectedImageBytes!, height: 150),
+                    const SizedBox(height: 8),
+                    Text('Selected: ${_controller.selectedImageName ?? ''}', style: GoogleFonts.inter(color: Colors.black, fontSize: 14)),
+                  ],
+                  const SizedBox(height: 18),
+                  ElevatedButton(
+                    onPressed: _controller.isLoading ? null : _submit,
+                    style: _buttonStyle(),
+                    child: Text('Submit Registration', style: GoogleFonts.inter(color: Colors.black, fontSize: 14)),
+                  ),
+                  if (_controller.isLoading) ...[
+                    const SizedBox(height: 16),
+                    const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFEC00F))),
+                  ],
+                  if (_controller.errorMessage != null) ...[
+                    const SizedBox(height: 16),
+                    Text(_controller.errorMessage!),
+                  ],
+                ],
+              ),
             ),
-            if (_controller.selectedImageBytes != null) ...[
-              const SizedBox(height: 8),
-              Text('Selected: ${_controller.selectedImageName ?? ''}'),
-              const SizedBox(height: 8),
-              Image.memory(_controller.selectedImageBytes!, height: 150),
-            ],
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _controller.isLoading ? null : _submit,
-              child: const Text('Submit Registration'),
-            ),
-            if (_controller.isLoading) ...[
-              const SizedBox(height: 16),
-              const Center(child: CircularProgressIndicator()),
-            ],
-            if (_controller.errorMessage != null) ...[
-              const SizedBox(height: 16),
-              Text(_controller.errorMessage!),
-            ],
           ],
         ),
       ),
@@ -280,60 +355,78 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
   }
 
   Widget _buildPetCard(PetModel pet) {
-    final zoneLabel = pet.zoneId != null
+     final zoneLabel = pet.zoneId != null
         ? (MapPinModel.zones[pet.zoneId] ?? pet.zoneId!)
         : null;
 
     return Card(
+      color: const Color.fromARGB(255, 223, 223, 223),
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Colors.black),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (pet.imageUrl.isNotEmpty)
-              Image.network(
-                pet.imageUrl,
-                height: 150,
-                errorBuilder: (context, error, stack) =>
-                    const Text('Photo could not be loaded'),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(
+                  pet.imageUrl,
+                  height: 300,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stack) => Text(
+                    'Photo could not be loaded',
+                    style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+                  ),
+                ),
               )
             else
-              const Text('No photo'),
+              Text(
+                'No photo',
+                style: GoogleFonts.inter(fontSize: 13, color: Colors.black54),
+              ),
             const SizedBox(height: 8),
-            Text('Name: ${pet.name}'),
-            Text('Description: ${pet.description}'),
-            Text('Location: ${pet.location}'),
-            if (pet.hasPin)
+            Text(
+              'Name: ${pet.name}',
+              style: GoogleFonts.inter(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: Colors.black,
+              ),
+            ),
+            Text(
+              'Description: ${pet.description}',
+              style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+            ),
+            Text(
+              'Location: ${pet.location}',
+              style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+            ),
+             if (pet.hasPin)
               Text(
                 'Map Pin: ${zoneLabel ?? 'Pinned'} '
                 '(${pet.mapX!.toStringAsFixed(2)}, ${pet.mapY!.toStringAsFixed(2)})',
               )
             else
               const Text('Map Pin: Not pinned yet'),
-            Text('Neutered: ${pet.neutered}'),
-            Text('Vaccination: ${pet.vaccination}'),
-            Text('Condition: ${pet.condition}'),
-            Text('Verification Status: ${pet.verificationStatus}'),
-            if (pet.verificationStatus == 'pending') ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  ElevatedButton(
-                    onPressed: _controller.isLoading
-                        ? null
-                        : () => _updateStatus(pet, 'verified'),
-                    child: const Text('Approve'),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: _controller.isLoading
-                        ? null
-                        : () => _updateStatus(pet, 'rejected'),
-                    child: const Text('Reject'),
-                  ),
-                ],
-              ),
-            ],
+            Text(
+              'Neutered: ${pet.neutered}',
+              style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+            ),
+            Text(
+              'Vaccination: ${pet.vaccination}',
+              style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+            ),
+            Text(
+              'Condition: ${pet.condition}',
+              style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+            ),
           ],
         ),
       ),
@@ -375,12 +468,42 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
+        backgroundColor: const Color(0xFFFFFFFF),
         appBar: AppBar(
-          title: const Text('Campus Cat Registration'),
-          bottom: const TabBar(
-            tabs: [
+          title: Text("Campus Pet Registration", style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: IconButton(
+                icon: const Icon(Icons.logout),
+                color: const Color(0xFFFEC00F),
+                onPressed: () async {
+                  await FirebaseAuth.instance.signOut();
+                  if (!context.mounted) return;
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const LoginView()),
+                  );
+                },
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xFFFEC00F),
+                  foregroundColor: Colors.black,         
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+          ],
+          bottom: TabBar(
+            indicatorColor: Color(0xFFFEC00F),
+            dividerColor: Colors.transparent,
+            overlayColor: WidgetStatePropertyAll(Colors.transparent),
+            labelColor: Colors.black,
+            unselectedLabelColor: Colors.black54,
+            labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
+            tabs: const [
               Tab(text: 'Register Pet'),
-              Tab(text: 'Verify & Directory'),
+              Tab(text: 'Registered Tomasino Pets!'),
             ],
           ),
         ),
