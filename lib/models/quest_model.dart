@@ -2,8 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class QuestModel {
   final String questId;
-  final String category; // 'feeding' | 'healthcare'
-  final String type; // 'feeding' | 'maintenance' | 'checkup' | 'caregiving' | 'shift_feeding' | 'shift_caregiving'
+  final String category;
+  final String type;
   final String title;
   final String? description;
   final String zoneId;
@@ -11,8 +11,8 @@ class QuestModel {
   final List<String> bowlLocations;
   final String? petId;
   final String? petName;
-  final String? shiftId; // Non-null when spawned via Shift check-in
-  final String status; // 'open' | 'claimed' | 'completed'
+  final String? shiftId;
+  final String status;
   final String? claimedByUid;
   final String? claimedByEmail;
   final DateTime? scheduledStart;
