@@ -138,14 +138,12 @@ class QuestController extends ChangeNotifier {
     required String questId,
     required String uid,
     required String email,
-    required String status,
     required String role,
     required int careIndex,
     bool isSuspended = false,
   }) async {
-    if (status != 'approved' || isSuspended) {
-      _errorMessage =
-          'Your account must be approved and active to claim quests.';
+    if (isSuspended) {
+      _errorMessage = 'Your account is currently suspended from claiming quests.';
       notifyListeners();
       return false;
     }
