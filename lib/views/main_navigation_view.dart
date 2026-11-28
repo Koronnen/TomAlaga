@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:tomalaga/controllers/quest_controller.dart';
+import 'package:tomalaga/controllers/shift_controller.dart';
+import 'package:tomalaga/views/quests/quests_view.dart';
 import 'package:tomalaga/views/user_profile_view.dart';
 import '../controllers/auth_controller.dart';
 import '../views/home_view.dart';
@@ -15,11 +18,11 @@ class MainNavigation extends StatefulWidget{
 class _MainNavigationState extends State<MainNavigation>{
   int _currentIndex = 0;
   final AuthController _authController = AuthController();
-  
+  final QuestController _questController = QuestController();
+  final ShiftController _shiftController = ShiftController();
 
   late final List<Widget> _pages = [
     HomeView(controller: _authController),
-    //Quests
     const CampusMapView(),
     const PetRegistrationView(),
     UserProfile(controller: _authController),
@@ -62,11 +65,6 @@ class _MainNavigationState extends State<MainNavigation>{
             BottomNavigationBarItem(
               icon: _navBubble(Icons.home_outlined, isActive: false),
               activeIcon: _navBubble(Icons.home, isActive: true),
-              label: '',
-            ),
-            BottomNavigationBarItem(
-              icon: _navBubble(Icons.star_border_outlined, isActive: false),
-              activeIcon: _navBubble(Icons.star, isActive: true),
               label: '',
             ),
             BottomNavigationBarItem(
