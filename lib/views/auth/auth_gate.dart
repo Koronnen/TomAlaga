@@ -5,7 +5,9 @@ import '../../controllers/auth_controller.dart';
 import '../../controllers/care_index_controller.dart';
 import '../../controllers/quest_controller.dart';
 import '../../controllers/shift_controller.dart';
+import '../../models/admin_user_model.dart';
 import '../../models/user_model.dart';
+import '../admin/admin_console_view.dart';
 import '../quests/quests_view.dart';
 import 'landing_view.dart';
 import 'verify_email_view.dart';
@@ -78,6 +80,22 @@ class _AuthGateState extends State<AuthGate> {
             if (appUser == null) {
               return const _ProfileMessageView(
                 message: 'Your account profile could not be found.',
+              );
+            }
+
+            if (appUser.isStaff) {
+              return AdminConsoleView(
+                currentStaffUser: AdminUserModel(
+                  uid: appUser.uid,
+                  email: appUser.email,
+                  fullName: appUser.email.split('@').first.replaceAll('.', ' '),
+                  role: appUser.role,
+                  careIndex: appUser.careIndex,
+                  completedQuestsCount: appUser.completedQuestsCount,
+                  isSuspended: appUser.isSuspended,
+                  createdAt: DateTime.now(),
+                ),
+                questController: _questController,
               );
             }
 
