@@ -51,7 +51,6 @@ class _QuestsScreenState extends State<QuestsScreen> {
       questId: quest.questId,
       uid: user.uid,
       email: user.email,
-      status: user.isSuspended ? 'suspended' : 'approved',
       role: user.role,
       careIndex: user.careIndex,
       isSuspended: user.isSuspended,
