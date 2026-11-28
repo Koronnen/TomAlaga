@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:tomalaga/views/auth/login_view.dart';
 
 import '../controllers/auth_controller.dart';
-import '../controllers/home_controller.dart';
+import '../controllers/campaign_controller.dart';
 import '../models/campaign_model.dart';
 import '../views/test_campaign_view.dart';
 
@@ -19,7 +19,7 @@ class HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<HomeView>
     with SingleTickerProviderStateMixin {
-  final HomeController _homeController = HomeController();
+  final CampaignController _homeController = CampaignController();
   late final TabController _tabController;
 
   final Map<String, TextEditingController> _amountControllers = {};
