@@ -127,6 +127,12 @@ class _QuestsScreenState extends State<QuestsScreen> {
           ],
         ),
         actions: [
+          if (user.isStaff && _selectedSegment == 1)
+            IconButton(
+              onPressed: _openCoordinatorCreator,
+              tooltip: 'Post / Schedule',
+              icon: const Icon(Icons.add_rounded),
+            ),
           Container(
             margin: const EdgeInsets.only(right: 16, top: 10, bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -152,7 +158,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
           ),
         ],
       ),
-      floatingActionButton: user.isStaff
+      floatingActionButton: user.isStaff && _selectedSegment == 0
           ? FloatingActionButton.extended(
               onPressed: _openCoordinatorCreator,
               backgroundColor: _ustCharcoal,

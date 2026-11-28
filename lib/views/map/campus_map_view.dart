@@ -157,7 +157,7 @@ class _CampusMapViewState extends State<CampusMapView> {
                             width: 76,
                             height: 76,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const SizedBox(
+                            errorBuilder: (_, _, _) => const SizedBox(
                               width: 76,
                               height: 76,
                               child: Icon(Icons.pets, size: 36),

@@ -260,8 +260,7 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
 
   Future<void> _submit() async {
     final title = _titleController.text.trim();
-    if (title.isEmpty) return;
-    if (_mode == 0 && !(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() => _isSaving = true);
     final zoneName = MapPinModel.zones[_selectedZoneId] ?? _selectedZoneId;
@@ -319,6 +318,17 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
                 ? 'On-demand quest published!'
                 : 'Shift calendar generated!',
           ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } else {
+      final errorMessage = _mode == 0
+          ? widget.questController.errorMessage
+          : widget.shiftController.errorMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMessage ?? 'Unable to publish. Please try again.'),
+          backgroundColor: Colors.red.shade700,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -399,8 +409,11 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
                 ],
               ),
               const SizedBox(height: 12),
-              TextField(
+              TextFormField(
                 controller: _titleController,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter a title'
+                    : null,
                 decoration: InputDecoration(
                   labelText: _mode == 0
                       ? 'Quest Headline'
