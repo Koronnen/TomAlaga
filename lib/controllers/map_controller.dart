@@ -1,19 +1,44 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/care_index_log_model.dart';
 import '../models/map_pin_model.dart';
 import '../models/pet_model.dart';
+import '../models/sighting_model.dart';
+import 'care_index_controller.dart';
 import '../utils/campus_map_landmark_constants.dart';
 
 enum MapLayerFilter { all, bowls, cats }
 
+/// Outcome of [MapController.logPetSighting] (the sighting itself always
+/// succeeded if this is returned; otherwise an exception is thrown).
+class SightingLogResult {
+  final bool pointsAwarded;
+  final int points;
+  final String? pointsError;
+
+  const SightingLogResult({
+    this.pointsAwarded = false,
+    this.points = 0,
+    this.pointsError,
+  });
+}
+
 class MapController extends ChangeNotifier {
   final FirebaseFirestore _firestore;
+  final CareIndexController _careIndexController;
 
-  MapController({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+  MapController({
+    FirebaseFirestore? firestore,
+    CareIndexController? careIndexController,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _careIndexController =
+           careIndexController ?? CareIndexController(firestore: firestore);
 
   MapLayerFilter layerFilter = MapLayerFilter.all;
   String selectedZoneId = 'all';
@@ -34,6 +59,16 @@ class MapController extends ChangeNotifier {
   List<MapPinModel> _bowlPins = [];
 
   List<MapPinModel> get _allPins => [..._bowlPins, ..._petPins];
+
+  List<MapPinModel> get allPins => List.unmodifiable(_allPins);
+
+  List<PetModel> get verifiedPets {
+    final list = _verifiedPetsById.values
+        .where((p) => p.id != null && p.id!.isNotEmpty)
+        .toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return list;
+  }
 
   List<MapPinModel> get filteredPins {
     return _allPins.where((pin) {
@@ -111,6 +146,7 @@ class MapController extends ChangeNotifier {
                   mapY: pet.mapY!,
                   subtitle: pet.location,
                   linkedPetId: doc.id,
+                  imageUrl: pet.imageUrl,
                   needsHealthCheck: overdueCheck,
                   updatedAt: lastSeen ?? DateTime.now(),
                 ),
@@ -180,6 +216,161 @@ class MapController extends ChangeNotifier {
       'landmarkId': landmarkId,
       'lastUpdated': FieldValue.serverTimestamp(),
     });
+  }
+
+  // Log Sighting
+  static const String _photoBucket = 'TomAlaga-public';
+
+  /// Care Index is only awarded when the cat was due for its 7-day check-in,
+  /// so repeated sightings of the same cat cannot be farmed for points.
+  static const int _checkInDueDays = 7;
+
+  SupabaseClient get _supabase => Supabase.instance.client;
+
+  bool _checkInDue(PetModel pet) {
+    final lastSeen = pet.lastUpdated ?? pet.createdAt;
+    return lastSeen == null ||
+        DateTime.now().difference(lastSeen).inDays >= _checkInDueDays;
+  }
+
+  String _extensionOf(String? filename) {
+    if (filename == null || !filename.contains('.')) return 'jpg';
+    final ext = filename.split('.').last.toLowerCase();
+    return ext.isEmpty ? 'jpg' : ext;
+  }
+
+  String _contentTypeFor(String ext) {
+    switch (ext) {
+      case 'png':
+        return 'image/png';
+      case 'gif':
+        return 'image/gif';
+      case 'webp':
+        return 'image/webp';
+      case 'heic':
+        return 'image/heic';
+      default:
+        return 'image/jpeg';
+    }
+  }
+
+  /// Latest sightings for one cat, newest first.
+  /// Needs a composite index: sightings (petId ASC, createdAt DESC).
+  Stream<List<SightingModel>> streamRecentSightings(
+    String petId, {
+    int limit = 5,
+  }) {
+    return _firestore
+        .collection('sightings')
+        .where('petId', isEqualTo: petId)
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
+        .snapshots()
+        .map((snapshot) =>
+            snapshot.docs.map(SightingModel.fromFirestore).toList());
+  }
+
+  /// 1) Optionally uploads a sighting photo to Supabase Storage.
+  /// 2) In ONE Firestore batch: creates the `sightings` document and updates
+  ///    pets/{petId} (location, map pin, zone, landmark, lastUpdated and,
+  ///    only when a photo was uploaded, imageUrl).
+  /// 3) Best effort: awards Care Index points (never rolls the sighting back).
+  /// Throws if the upload or the batch fails; an uploaded photo is removed
+  /// again if the batch fails.
+  Future<SightingLogResult> logPetSighting({
+    required PetModel pet,
+    required String location,
+    required double mapX,
+    required double mapY,
+    required String zoneId,
+    String landmarkId = '',
+    String notes = '',
+    Uint8List? photoBytes,
+    String? photoFileName,
+  }) async {
+    final petId = pet.id;
+    if (petId == null || petId.isEmpty) {
+      throw ArgumentError('This cat has no id.');
+    }
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw StateError('You must be signed in to log a sighting.');
+    }
+
+    // Decide Care Index eligibility BEFORE the write resets lastUpdated.
+    final earnsCareIndex = _checkInDue(pet);
+
+    String? photoUrl;
+    String? uploadedPath;
+    if (photoBytes != null) {
+      final ext = _extensionOf(photoFileName);
+      final path =
+          'sightings/${petId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await _supabase.storage.from(_photoBucket).uploadBinary(
+            path,
+            photoBytes,
+            fileOptions: FileOptions(
+              contentType: _contentTypeFor(ext),
+              upsert: false,
+            ),
+          );
+      uploadedPath = path;
+      photoUrl = _supabase.storage.from(_photoBucket).getPublicUrl(path);
+    }
+
+    try {
+      final sighting = SightingModel(
+        petId: petId,
+        petName: pet.name,
+        location: location,
+        mapX: mapX,
+        mapY: mapY,
+        zoneId: zoneId,
+        landmarkId: landmarkId,
+        notes: notes,
+        photoUrl: photoUrl,
+        reportedBy: user.uid,
+        reportedByEmail: user.email ?? '',
+      );
+
+      final batch = _firestore.batch();
+      batch.set(_firestore.collection('sightings').doc(), sighting.toMap());
+      batch.update(_firestore.collection('pets').doc(petId), {
+        'location': location.trim(),
+        'mapX': mapX,
+        'mapY': mapY,
+        'zoneId': zoneId,
+        'landmarkId': landmarkId,
+        'lastUpdated': FieldValue.serverTimestamp(),
+        if (photoUrl != null) 'imageUrl': photoUrl,
+      });
+      await batch.commit();
+    } catch (e) {
+      if (uploadedPath != null) {
+        try {
+          await _supabase.storage.from(_photoBucket).remove([uploadedPath]);
+        } catch (_) {
+        }
+      }
+      rethrow;
+    }
+
+    if (!earnsCareIndex) return const SightingLogResult();
+
+    const activity = CareActivityType.healthCheck;
+    try {
+      await _careIndexController.awardPoints(
+        uid: user.uid,
+        activity: activity,
+        description: 'Sighting: ${pet.name}',
+      );
+      return SightingLogResult(
+        pointsAwarded: true,
+        points: activity.defaultPoints,
+      );
+    } catch (e) {
+      return SightingLogResult(pointsError: e.toString());
+    }
   }
 
   Future<void> addBowlStation({
