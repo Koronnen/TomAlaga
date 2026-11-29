@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
+import '../models/care_index_log_model.dart';
 import '../models/map_pin_model.dart';
 import '../models/pet_model.dart';
 import '../models/quest_model.dart';
@@ -264,6 +264,18 @@ class QuestController extends ChangeNotifier {
           'completedQuestsCount': currentCompleted + 1,
         });
 
+        final log = CareIndexLog(
+          uid: uid,
+          activityType: quest.isShiftLinked
+              ? CareActivityType.shift
+              : (quest.isHealthcare
+                    ? CareActivityType.healthCheck
+                    : CareActivityType.quest),
+          points: quest.rewardPoints,
+          description: quest.title,
+        );
+        tx.set(userRef.collection('care_index_logs').doc(), log.toMap());
+
         // Mark volunteer slot completed on parent shift if shift-linked
         if (shiftSnap != null && shiftSnap.exists) {
           final sData = shiftSnap.data()!;
@@ -411,6 +423,21 @@ class QuestController extends ChangeNotifier {
             'careIndex': nextCareIndex,
             'completedQuestsCount': nextCompleted,
           });
+
+          final actualDelta = nextCareIndex - currentCareIndex;
+          if (actualDelta != 0) {
+            final log = CareIndexLog(
+              uid: claimerUid,
+              activityType: quest.isShiftLinked
+                  ? CareActivityType.shift
+                  : (quest.isHealthcare
+                        ? CareActivityType.healthCheck
+                        : CareActivityType.quest),
+              points: actualDelta,
+              description: 'Proof rejected: ${quest.title}',
+            );
+            tx.set(userRef.collection('care_index_logs').doc(), log.toMap());
+          }
         }
 
         // 5. Sync parent shift volunteer slot if shift-linked

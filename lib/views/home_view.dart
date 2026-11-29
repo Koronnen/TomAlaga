@@ -1,21 +1,14 @@
-import 'dart:async';
-
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:tomalaga/views/auth/login_view.dart';
 
 import '../controllers/auth_controller.dart';
-import '../controllers/campaign_controller.dart';
 import '../controllers/donation_controller.dart';
 import '../controllers/quest_controller.dart';
 import '../controllers/shift_controller.dart';
-import '../models/campaign_model.dart';
 import '../models/quest_model.dart';
 import '../models/shift_model.dart';
 import '../models/user_model.dart';
 import 'donations/homepage_donation_section.dart';
-import '../views/test_campaign_view.dart';
 
 class HomeView extends StatefulWidget {
   final AuthController controller;
@@ -53,13 +46,10 @@ class _HomeViewState extends State<HomeView>
   static const Color _black = Color(0xFF111111);
   static const Color _surface = Color(0xFFFAF8F2);
 
-  final CampaignController _homeController = CampaignController();
   final DonationController _donationController = DonationController();
   late final TabController _tabController;
   late final Stream<List<QuestModel>> _questsStream;
   late final Stream<List<ShiftModel>> _shiftsStream;
-
-  CampaignModel? _selectedAdoptionPet;
 
   @override
   void initState() {
@@ -72,7 +62,6 @@ class _HomeViewState extends State<HomeView>
   @override
   void dispose() {
     _tabController.dispose();
-    _homeController.dispose();
     _donationController.dispose();
     super.dispose();
   }
@@ -98,56 +87,6 @@ class _HomeViewState extends State<HomeView>
       ),
       child: child,
     );
-  }
-
-  ButtonStyle _buttonStyle({
-    Color backgroundColor = _black,
-    Color foregroundColor = Colors.white,
-    EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
-      horizontal: 16,
-      vertical: 10,
-    ),
-  }) {
-    return ElevatedButton.styleFrom(
-      backgroundColor: backgroundColor,
-      foregroundColor: foregroundColor,
-      elevation: 0,
-      padding: padding,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(50),
-        side: BorderSide.none,
-      ),
-      textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
-    );
-  }
-
-  InputDecoration _inputDecoration({required String label, String? hint}) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: GoogleFonts.inter(
-        color: _black,
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-      ),
-      hintStyle: GoogleFonts.inter(color: _black, fontSize: 12),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: _black.withValues(alpha: 0.28)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.zero,
-        borderSide: const BorderSide(color: _yellow, width: 2),
-      ),
-    );
-  }
-
-  void _showMessage(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Widget _buildQuickStatusContainer(
@@ -220,7 +159,7 @@ class _HomeViewState extends State<HomeView>
             child: Row(
               children: [
                 const Icon(
-                  Icons.warning_amber_rounded,
+                  Icons.priority_high_rounded,
                   color: _yellow,
                   size: 22,
                 ),
@@ -583,7 +522,7 @@ class _HomeViewState extends State<HomeView>
         children: [
           TabBar(
             controller: _tabController,
-            indicator: UnderlineTabIndicator(
+            indicator: const UnderlineTabIndicator(
               borderSide: BorderSide(color: _yellow, width: 3),
             ),
             indicatorSize: TabBarIndicatorSize.label,
@@ -620,233 +559,36 @@ class _HomeViewState extends State<HomeView>
     );
   }
 
-  Future<void> _openAdoptDialog(CampaignModel campaign) async {
-    final contactCtrl = TextEditingController();
-    final reasonCtrl = TextEditingController();
-
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.zero,
-          side: BorderSide(color: _black.withValues(alpha: 0.28)),
-        ),
-        title: Text(
-          campaign.title,
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.bold,
-            fontSize: 17,
-            color: _black,
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: contactCtrl,
-              decoration: _inputDecoration(
-                label: 'Contact Number / Messenger',
-                hint: 'e.g. 0917-XXX-XXXX',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonCtrl,
-              minLines: 2,
-              maxLines: 3,
-              decoration: _inputDecoration(
-                label: 'Home Environment & Experience',
-                hint: 'Tell us briefly about your home & pet experience...',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: GoogleFonts.inter(color: _black)),
-          ),
-          ElevatedButton(
-            style: _buttonStyle(
-              backgroundColor: _yellow,
-              foregroundColor: _black,
-            ),
-            onPressed: () async {
-              try {
-                await _homeController.submitAdoptionInquiry(
-                  campaign: campaign,
-                  contact: contactCtrl.text,
-                  reason: reasonCtrl.text,
-                );
-                if (ctx.mounted) Navigator.pop(ctx);
-                _showMessage('Adoption inquiry submitted! We will reach out.');
-              } catch (e) {
-                _showMessage(e.toString().replaceFirst('Exception: ', ''));
-              }
-            },
-            child: const Text('Submit Inquiry'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAdoptionDropdownCard(List<CampaignModel> adoptionPets) {
-    if (adoptionPets.isEmpty) return const SizedBox.shrink();
-
-    final currentSelection =
-        adoptionPets.any((p) => p.id == _selectedAdoptionPet?.id)
-        ? adoptionPets.firstWhere((p) => p.id == _selectedAdoptionPet?.id)
-        : adoptionPets.first;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.zero,
-        border: Border.all(color: _black.withValues(alpha: 0.28)),
-      ),
+  Widget _buildDonationsContainer() {
+    return _sectionContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: [
+              Icon(Icons.volunteer_activism_rounded, color: _yellow),
+              SizedBox(width: 12),
               Text(
-                'Adopt a Campus Pet',
+                'Donation Campaigns',
                 style: GoogleFonts.inter(
-                  fontSize: 14,
+                  fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: _black,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: _yellow,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Text(
-                  'ADOPTION',
-                  style: GoogleFonts.inter(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: _black,
-                  ),
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<CampaignModel>(
-            value: currentSelection,
-            isExpanded: true,
-            decoration: _inputDecoration(label: 'Select Pet for Adoption'),
-            items: adoptionPets.map((pet) {
-              return DropdownMenuItem<CampaignModel>(
-                value: pet,
-                child: Text(
-                  pet.title,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(fontSize: 13, color: _black),
-                ),
-              );
-            }).toList(),
-            onChanged: (val) {
-              if (val != null) {
-                setState(() => _selectedAdoptionPet = val);
-              }
-            },
-          ),
-          if (currentSelection.description.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              currentSelection.description,
-              style: GoogleFonts.inter(fontSize: 12, color: _black),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: ElevatedButton(
-              style: _buttonStyle(
-                backgroundColor: _yellow,
-                foregroundColor: _black,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-              ),
-              onPressed: () => _openAdoptDialog(currentSelection),
-              child: const Text('Inquire / Adopt'),
-            ),
+          const SizedBox(height: 12),
+          HomepageDonationSection(
+            controller: _donationController,
+            currentUserUid: widget.currentUser.uid,
+            currentUserEmail: widget.currentUser.email,
+            currentUserName: widget.currentUser.email.split('@').first,
+            horizontalPadding: 0,
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildCampaignsContainer() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        HomepageDonationSection(
-          controller: _donationController,
-          currentUserUid: widget.currentUser.uid,
-          currentUserEmail: widget.currentUser.email,
-          currentUserName: widget.currentUser.email.split('@').first,
-          horizontalPadding: 0,
-        ),
-        const SizedBox(height: 16),
-        StreamBuilder<List<CampaignModel>>(
-          stream: _homeController.watchActiveCampaigns(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting &&
-                !snapshot.hasData) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: CircularProgressIndicator(color: _yellow),
-                ),
-              );
-            }
-
-            if (snapshot.hasError) {
-              return _sectionContainer(
-                child: Text(
-                  'Could not load adoption campaigns: ${snapshot.error}',
-                  style: GoogleFonts.inter(fontSize: 12, color: _black),
-                ),
-              );
-            }
-
-            final adoptionPets = (snapshot.data ?? const <CampaignModel>[])
-                .where((campaign) => campaign.isAdoption)
-                .toList();
-            if (adoptionPets.isEmpty) return const SizedBox.shrink();
-
-            return _sectionContainer(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Adoption Campaigns',
-                    style: GoogleFonts.inter(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: _black,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildAdoptionDropdownCard(adoptionPets),
-                ],
-              ),
-            );
-          },
-        ),
-      ],
     );
   }
 
@@ -866,42 +608,6 @@ class _HomeViewState extends State<HomeView>
         backgroundColor: _black,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton(
-              icon: const Icon(Icons.logout),
-              onPressed: () async {
-                await FirebaseAuth.instance.signOut();
-                if (!context.mounted) return;
-                Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginView()),
-                  (route) => false,
-                );
-              },
-              style: IconButton.styleFrom(
-                backgroundColor: _yellow,
-                foregroundColor: _black,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.build_circle_outlined),
-            tooltip: 'Test Campaigns',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const CampaignTestView()),
-              );
-            },
-            style: IconButton.styleFrom(
-              backgroundColor: _yellow,
-              foregroundColor: _black,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-            ),
-          ),
-        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -930,7 +636,7 @@ class _HomeViewState extends State<HomeView>
                   ),
             ),
             const SizedBox(height: 16),
-            _buildCampaignsContainer(),
+            _buildDonationsContainer(),
             const SizedBox(height: 20),
           ],
         ),

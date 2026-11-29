@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'care_index_model.dart';
 
 class QuestModel {
   final String questId;
@@ -47,7 +48,10 @@ class QuestModel {
 
   bool get isShiftLinked => shiftId != null && shiftId!.isNotEmpty;
   bool get isHealthcare => category.trim().toLowerCase() == 'healthcare';
-  int get rewardPoints => isShiftLinked ? 25 : 20;
+  int get rewardPoints => isShiftLinked
+      ? CareIndex.shiftCompleted
+      : (isHealthcare ? CareIndex.healthCheckLogged : CareIndex.questCompleted);
+
 
   String get claimerDisplayName {
     if (claimedByEmail == null || claimedByEmail!.isEmpty) return 'Volunteer';
