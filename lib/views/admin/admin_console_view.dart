@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../controllers/admin_controller.dart';
 import '../../controllers/donation_controller.dart';
@@ -32,9 +33,9 @@ class AdminConsoleView extends StatefulWidget {
 }
 
 class _AdminConsoleViewState extends State<AdminConsoleView> {
-  static const Color _charcoal = Color(0xFF18181B);
-  static const Color _gold = Color(0xFFF59E0B);
-  static const Color _background = Color(0xFFF8FAFC);
+  static const Color _black = Color(0xFF18181B);
+  static const Color _ustGold = Color(0xFFFEC00F);
+  static const Color _surface = Color(0xFFFAF8F2);
 
   late final AdminController _adminController;
   late final QuestController _questController;
@@ -42,6 +43,8 @@ class _AdminConsoleViewState extends State<AdminConsoleView> {
   late final bool _ownsAdminController;
   late final bool _ownsQuestController;
   late final bool _ownsDonationController;
+
+  int _selectedSegment = 0; // 0 = Quests, 1 = Donations, 2 = Users, 3 = Audit
 
   @override
   void initState() {
@@ -62,14 +65,26 @@ class _AdminConsoleViewState extends State<AdminConsoleView> {
     super.dispose();
   }
 
+  Widget _segmentLabel(String text) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!widget.currentStaffUser.isStaff) {
       return Scaffold(
-        backgroundColor: _background,
+        backgroundColor: _surface,
         appBar: AppBar(
-          backgroundColor: _charcoal,
+          backgroundColor: _black,
           foregroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
           leading: widget.onClose == null
               ? null
               : IconButton(
@@ -77,12 +92,22 @@ class _AdminConsoleViewState extends State<AdminConsoleView> {
                   icon: const Icon(Icons.arrow_back),
                   tooltip: 'Back to profile',
                 ),
-          title: const Text('Admin'),
+          title: Text(
+            'Admin',
+            style: GoogleFonts.inter(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
         ),
         body: const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
-            child: Text('You do not have access to this page.'),
+            child: Text(
+              'You do not have access to this page.',
+              style: TextStyle(color: Color(0xFF64748B)),
+            ),
           ),
         ),
       );
@@ -92,79 +117,138 @@ class _AdminConsoleViewState extends State<AdminConsoleView> {
     return Theme(
       data: theme.copyWith(
         colorScheme: theme.colorScheme.copyWith(
-          primary: _charcoal,
-          secondary: _gold,
+          primary: _black,
+          secondary: _ustGold,
         ),
       ),
-      child: DefaultTabController(
-        length: 4,
-        child: Scaffold(
-          backgroundColor: _background,
-          appBar: AppBar(
-            backgroundColor: _charcoal,
-            foregroundColor: Colors.white,
-            leading: widget.onClose == null
-                ? null
-                : IconButton(
-                    onPressed: widget.onClose,
-                    icon: const Icon(Icons.arrow_back),
-                    tooltip: 'Back to profile',
-                  ),
-            title: const Text('Admin'),
-            bottom: const TabBar(
-              indicatorColor: _gold,
-              labelColor: Colors.white,
-              unselectedLabelColor: Color(0xFFA1A1AA),
-              tabs: [
-                Tab(text: 'Quests'),
-                Tab(text: 'Donations'),
-                Tab(text: 'Users'),
-                Tab(text: 'Audit log'),
-              ],
+      child: Scaffold(
+        backgroundColor: _surface,
+        appBar: AppBar(
+          backgroundColor: _black,
+          foregroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          leading: widget.onClose == null
+              ? null
+              : IconButton(
+                  onPressed: widget.onClose,
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: 'Back to profile',
+                ),
+          title: Text(
+            'Admin',
+            style: GoogleFonts.inter(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
             ),
           ),
-          body: StreamBuilder<List<QuestModel>>(
-            stream: _questController.watchQuests(),
-            builder: (context, questSnap) {
-              return StreamBuilder<List<AdminUserModel>>(
-                stream: _adminController.watchUsers(),
-                builder: (context, userSnap) {
-                  return StreamBuilder<List<AuditLogModel>>(
-                    stream: _adminController.watchAuditLogs(),
-                    builder: (context, logSnap) {
-                      final quests = questSnap.data ?? const <QuestModel>[];
-                      final users = userSnap.data ?? const <AdminUserModel>[];
-                      final logs = logSnap.data ?? const <AuditLogModel>[];
+        ),
+        body: Column(
+          children: [
+            Container(
+              color: _surface,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment<int>(
+                      value: 0,
+                      label: _segmentLabel('Quests'),
+                    ),
+                    ButtonSegment<int>(
+                      value: 1,
+                      label: _segmentLabel('Donations'),
+                    ),
+                    ButtonSegment<int>(
+                      value: 2,
+                      label: _segmentLabel('Users'),
+                    ),
+                    ButtonSegment<int>(
+                      value: 3,
+                      label: _segmentLabel('Audit'),
+                    ),
+                  ],
+                  selected: {_selectedSegment},
+                  onSelectionChanged: (set) {
+                    setState(() => _selectedSegment = set.first);
+                  },
+                  style: ButtonStyle(
+                    padding: const WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return _black;
+                      }
+                      return const Color(0xFFF1F5F9);
+                    }),
+                    foregroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return _ustGold;
+                      }
+                      return _black;
+                    }),
+                    side: const WidgetStatePropertyAll(
+                      BorderSide(color: Color(0xFFCBD5E1)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: StreamBuilder<List<QuestModel>>(
+                stream: _questController.watchQuests(),
+                builder: (context, questSnap) {
+                  return StreamBuilder<List<AdminUserModel>>(
+                    stream: _adminController.watchUsers(),
+                    builder: (context, userSnap) {
+                      return StreamBuilder<List<AuditLogModel>>(
+                        stream: _adminController.watchAuditLogs(),
+                        builder: (context, logSnap) {
+                          final quests = questSnap.data ?? const <QuestModel>[];
+                          final users =
+                              userSnap.data ?? const <AdminUserModel>[];
+                          final logs = logSnap.data ?? const <AuditLogModel>[];
 
-                      final userMap = {for (final u in users) u.uid: u};
+                          final userMap = {for (final u in users) u.uid: u};
 
-                      return TabBarView(
-                        children: [
-                          QuestCustodyTab(
-                            currentStaffUser: widget.currentStaffUser,
-                            quests: quests,
-                            userLookup: userMap,
-                            adminController: _adminController,
-                            questController: _questController,
-                          ),
-                          AdminDonationsTab(
-                            controller: _donationController,
-                            currentStaff: widget.currentStaffUser,
-                          ),
-                          UserManagementTab(
-                            currentStaffUser: widget.currentStaffUser,
-                            users: users,
-                            adminController: _adminController,
-                          ),
-                          AuditLogTab(logs: logs, userLookup: userMap),
-                        ],
+                          return IndexedStack(
+                            index: _selectedSegment,
+                            children: [
+                              QuestCustodyTab(
+                                currentStaffUser: widget.currentStaffUser,
+                                quests: quests,
+                                userLookup: userMap,
+                                adminController: _adminController,
+                                questController: _questController,
+                              ),
+                              ColoredBox(
+                                color: _surface,
+                                child: AdminDonationsTab(
+                                  controller: _donationController,
+                                  currentStaff: widget.currentStaffUser,
+                                ),
+                              ),
+                              UserManagementTab(
+                                currentStaffUser: widget.currentStaffUser,
+                                users: users,
+                                adminController: _adminController,
+                              ),
+                              AuditLogTab(logs: logs, userLookup: userMap),
+                            ],
+                          );
+                        },
                       );
                     },
                   );
                 },
-              );
-            },
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );

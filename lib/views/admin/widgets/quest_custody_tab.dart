@@ -26,6 +26,10 @@ class QuestCustodyTab extends StatefulWidget {
 }
 
 class _QuestCustodyTabState extends State<QuestCustodyTab> {
+  static const Color _black = Color(0xFF18181B);
+  static const Color _ustGold = Color(0xFFFEC00F);
+  static const Color _surface = Color(0xFFFAF8F2);
+
   String _statusFilter = 'all';
 
   @override
@@ -35,38 +39,81 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
       return q.status == _statusFilter;
     }).toList();
 
-    return Column(
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-          child: Row(
-            children: ['All', 'Open', 'Claimed', 'Completed', 'Rejected']
-                .map(
-                  (label) => Padding(
+    return ColoredBox(
+      color: _surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Row(
+              children: ['All', 'Open', 'Claimed', 'Completed', 'Rejected'].map(
+                (label) {
+                  final value = label.toLowerCase();
+                  final selected = _statusFilter == value;
+                  return Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      selected: _statusFilter == label.toLowerCase(),
+                    child: ChoiceChip(
                       label: Text(label),
-                      onSelected: (_) =>
-                          setState(() => _statusFilter = label.toLowerCase()),
+                      selected: selected,
+                      onSelected: (_) => setState(() => _statusFilter = value),
+                      selectedColor: _black,
+                      checkmarkColor: _ustGold,
+                      backgroundColor: const Color(0xFFF1F5F9),
+                      labelStyle: TextStyle(
+                        color: selected ? _ustGold : const Color(0xFF334155),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      side: BorderSide.none,
                     ),
-                  ),
-                )
-                .toList(),
+                  );
+                },
+              ).toList(),
+            ),
           ),
-        ),
-        Expanded(
-          child: filtered.isEmpty
-              ? const Center(child: Text('No quests match this filter.'))
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-                  itemCount: filtered.length,
-                  itemBuilder: (context, index) =>
-                      _buildQuestCard(context, filtered[index]),
-                ),
-        ),
-      ],
+          Expanded(
+            child: filtered.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Text(
+                        'No quests match this filter.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Color(0xFF64748B)),
+                      ),
+                    ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+                    children: [
+                      Text(
+                        'QUEST CUSTODY (${filtered.length})',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: Color(0xFF475569),
+                        ),
+                      ),
+                      const Text(
+                        'Monitor active runs, release stale claims & review proofs',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF94A3B8),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ...filtered.map(
+                        (quest) => _buildQuestCard(context, quest),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -79,8 +126,13 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
     final remaining = quest.deadlineAt.difference(now);
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -89,22 +141,48 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
             Row(
               children: [
                 _statusBadge(quest.status),
-                const SizedBox(width: 8),
-                Expanded(
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (quest.isHealthcare
+                            ? const Color(0xFF0D9488)
+                            : const Color(0xFFD97706))
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                   child: Text(
-                    quest.zoneName,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF4B5563),
+                    quest.isHealthcare ? 'HEALTHCARE' : 'FEEDING',
+                    style: TextStyle(
+                      color: quest.isHealthcare
+                          ? const Color(0xFF0D9488)
+                          : const Color(0xFFD97706),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
-                Text(
-                  '${quest.rewardPoints} pts',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF18181B),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _ustGold.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '${quest.rewardPoints} pts',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: _black,
+                    ),
                   ),
                 ),
               ],
@@ -112,128 +190,170 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
             const SizedBox(height: 8),
             Text(
               quest.title,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            if (quest.petName != null && quest.petName!.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(
-                'Target Pet: ${quest.petName}',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF4B5563)),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0F172A),
               ),
-            ],
-            const Divider(height: 18),
-            Row(
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 6,
               children: [
-                const Icon(Icons.person_outline, size: 16, color: Colors.grey),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    quest.claimedByEmail != null
-                        ? '${claimer?.fullName ?? 'Volunteer'} (${quest.claimedByEmail})'
-                        : 'Unclaimed — available on board',
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
+                _metaTag(Icons.location_on_outlined, quest.zoneName),
+                if (quest.petName != null && quest.petName!.isNotEmpty)
+                  _metaTag(Icons.pets_rounded, quest.petName!),
+                _metaTag(
+                  Icons.schedule_rounded,
+                  isWithinSchedule
+                      ? '${remaining.inMinutes}m remaining'
+                      : 'Schedule window expired',
+                  textColor: isWithinSchedule
+                      ? const Color(0xFF15803D)
+                      : const Color(0xFFB91C1C),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.schedule, size: 16, color: Colors.grey),
-                const SizedBox(width: 6),
-                Text(
-                  isWithinSchedule
-                      ? 'Schedule window: ${remaining.inMinutes}m remaining'
-                      : 'Schedule window expired',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isWithinSchedule
-                        ? const Color(0xFF15803D)
-                        : const Color(0xFFB91C1C),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 8),
+            _metaTag(
+              Icons.person_outline_rounded,
+              quest.claimedByEmail != null
+                  ? '${claimer?.fullName ?? 'Volunteer'} (${quest.claimedByEmail})'
+                  : 'Unclaimed — available on board',
             ),
             if (quest.proofPhotoUrl != null &&
                 quest.proofPhotoUrl!.isNotEmpty) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               InkWell(
+                borderRadius: BorderRadius.circular(12),
                 onTap: () => _showProofPreview(context, quest),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        quest.proofPhotoUrl!,
-                        width: 56,
-                        height: 56,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          width: 56,
-                          height: 56,
-                          color: Colors.grey.shade200,
-                          child: const Icon(Icons.broken_image_outlined),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          quest.proofPhotoUrl!,
+                          width: 52,
+                          height: 52,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            width: 52,
+                            height: 52,
+                            color: Colors.grey.shade200,
+                            child: const Icon(Icons.broken_image_outlined),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'View proof',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF18181B),
-                            ),
-                          ),
-                          if (quest.proofNote != null &&
-                              quest.proofNote!.isNotEmpty)
-                            Text(
-                              '“${quest.proofNote}”',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontStyle: FontStyle.italic,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'View submitted proof',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF0F172A),
                               ),
                             ),
-                        ],
+                            if (quest.proofNote != null &&
+                                quest.proofNote!.isNotEmpty)
+                              Text(
+                                '“${quest.proofNote}”',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontStyle: FontStyle.italic,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      const Icon(
+                        Icons.open_in_new_rounded,
+                        size: 16,
+                        color: Color(0xFF64748B),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
             if (quest.status == 'claimed' || quest.status == 'completed') ...[
               const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  if (quest.status == 'claimed')
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.lock_open_outlined, size: 16),
-                      label: const Text('Release claim'),
-                      onPressed: () => _confirmForceRelease(context, quest),
-                    ),
-                  if (quest.status == 'completed')
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFB91C1C),
+              SizedBox(
+                width: double.infinity,
+                child: quest.status == 'claimed'
+                    ? OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _black,
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.lock_open_outlined, size: 16),
+                        label: const Text(
+                          'Release Claim',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: () => _confirmForceRelease(context, quest),
+                      )
+                    : FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFB91C1C),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.undo_outlined, size: 16),
+                        label: const Text(
+                          'Reject Proof',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: () => _confirmRejectProof(
+                          context,
+                          quest,
+                          isWithinSchedule,
+                        ),
                       ),
-                      icon: const Icon(Icons.undo_outlined, size: 16),
-                      label: const Text('Reject proof'),
-                      onPressed: () =>
-                          _confirmRejectProof(context, quest, isWithinSchedule),
-                    ),
-                ],
               ),
             ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _metaTag(IconData icon, String label, {Color? textColor}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: textColor ?? const Color(0xFF64748B)),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: textColor ?? const Color(0xFF475569),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -253,7 +373,12 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
       ),
       child: Text(
         status.toUpperCase(),
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg),
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.5,
+          color: fg,
+        ),
       ),
     );
   }
@@ -262,18 +387,26 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(quest.title),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          quest.title,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               child: Image.network(quest.proofPhotoUrl!, fit: BoxFit.contain),
             ),
             if (quest.proofNote != null && quest.proofNote!.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text('Volunteer Note: ${quest.proofNote}'),
+              Text(
+                'Volunteer Note: ${quest.proofNote}',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+              ),
             ],
           ],
         ),
@@ -297,7 +430,12 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Release claim?'),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Release claim?',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -305,9 +443,11 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
             const SizedBox(height: 12),
             TextField(
               controller: reasonCtrl,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Reason',
-                border: OutlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ],
@@ -318,6 +458,13 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: _black,
+              foregroundColor: _ustGold,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Release'),
           ),
@@ -351,7 +498,12 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Reject proof?'),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Reject proof?',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -363,9 +515,11 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
             const SizedBox(height: 12),
             TextField(
               controller: reasonCtrl,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Reason',
-                border: OutlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ],
@@ -378,6 +532,9 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFB91C1C),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Reject proof'),
@@ -415,9 +572,8 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(success ? successMsg : (errorMsg ?? 'Action failed.')),
-        backgroundColor: success
-            ? const Color(0xFF166534)
-            : Colors.red.shade800,
+        backgroundColor: success ? _black : Colors.red.shade700,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }

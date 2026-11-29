@@ -7,6 +7,8 @@ import '../../models/donation_campaign_model.dart';
 import '../../models/donation_model.dart';
 
 class AdminDonationVerificationView extends StatelessWidget {
+  static const Color _surface = Color(0xFFFAF8F2);
+
   final DonationController controller;
   final AdminUserModel currentStaff;
 
@@ -29,125 +31,227 @@ class AdminDonationVerificationView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    return ColoredBox(
+      color: _surface,
+      child: StreamBuilder<List<DonationCampaign>>(
+        stream: controller.watchAllCampaigns(),
+        builder: (context, campaignSnap) {
+          final allCampaigns = campaignSnap.data ?? const [];
 
-    return StreamBuilder<List<DonationCampaign>>(
-      stream: controller.watchAllCampaigns(),
-      builder: (context, campaignSnap) {
-        final allCampaigns = campaignSnap.data ?? const [];
+          return StreamBuilder<List<DonationRecord>>(
+            stream: controller.watchPendingDonations(),
+            builder: (context, donationSnap) {
+              if (donationSnap.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-        return StreamBuilder<List<DonationRecord>>(
-          stream: controller.watchPendingDonations(),
-          builder: (context, donationSnap) {
-            if (donationSnap.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
+              final pending = donationSnap.data ?? const [];
+              final voluntaryPending = pending
+                  .where((d) => !d.isCampaign)
+                  .toList();
 
-            final pending = donationSnap.data ?? const [];
-            final voluntaryPending = pending
-                .where((d) => !d.isCampaign)
-                .toList();
+              // Group campaign donations by campaignId
+              final Map<String, List<DonationRecord>> byCampaignId = {};
+              for (final d in pending.where((d) => d.isCampaign)) {
+                byCampaignId.putIfAbsent(d.campaignId!, () => []).add(d);
+              }
 
-            // Group campaign donations by campaignId
-            final Map<String, List<DonationRecord>> byCampaignId = {};
-            for (final d in pending.where((d) => d.isCampaign)) {
-              byCampaignId.putIfAbsent(d.campaignId!, () => []).add(d);
-            }
+              // Show ongoing campaigns + any ended campaign that still has unreviewed proofs
+              final displayCampaigns = allCampaigns.where((c) {
+                final count = byCampaignId[c.id]?.length ?? 0;
+                return c.isActive || count > 0;
+              }).toList();
 
-            // Show ongoing campaigns + any ended campaign that still has unreviewed proofs
-            final displayCampaigns = allCampaigns.where((c) {
-              final count = byCampaignId[c.id]?.length ?? 0;
-              return c.isActive || count > 0;
-            }).toList();
-
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text(
-                  'Donation Campaigns (${displayCampaigns.length})',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (displayCampaigns.isEmpty)
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('No ongoing campaigns with pending proofs.'),
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+                children: [
+                  Text(
+                    'DONATION CAMPAIGNS (${displayCampaigns.length})',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: Color(0xFF475569),
                     ),
-                  )
-                else
-                  ...displayCampaigns.map((campaign) {
-                    final items = byCampaignId[campaign.id] ?? const [];
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ExpansionTile(
-                        initiallyExpanded: items.isNotEmpty,
-                        title: Text(
-                          campaign.title,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(
-                          '₱${campaign.currentAmount.toStringAsFixed(0)} / ₱${campaign.targetAmount.toStringAsFixed(0)} • ${items.length} pending',
-                        ),
-                        children: items.isEmpty
-                            ? const [
-                                Padding(
-                                  padding: EdgeInsets.all(16),
-                                  child: Text(
-                                    'No pending proofs for this campaign.',
-                                  ),
-                                ),
-                              ]
-                            : items
-                                  .map(
-                                    (d) => _PendingDonationTile(
-                                      donation: d,
-                                      onTap: () =>
-                                          _openReviewDialog(context, d),
-                                    ),
-                                  )
-                                  .toList(),
-                      ),
-                    );
-                  }),
-
-                const SizedBox(height: 16),
-                Text(
-                  'Voluntary Donations (${voluntaryPending.length})',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  child: voluntaryPending.isEmpty
-                      ? const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text('No pending voluntary donations.'),
-                        )
-                      : Column(
-                          children: voluntaryPending
-                              .map(
-                                (d) => _PendingDonationTile(
-                                  donation: d,
-                                  onTap: () => _openReviewDialog(context, d),
-                                ),
-                              )
-                              .toList(),
+                  const Text(
+                    'Expand a campaign to verify pending receipt proofs',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  ),
+                  const SizedBox(height: 10),
+                  if (displayCampaigns.isEmpty)
+                    const Card(
+                      elevation: 0,
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(16)),
+                        side: BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Text(
+                          'No ongoing campaigns with pending proofs.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Color(0xFF64748B)),
                         ),
-                ),
-              ],
-            );
-          },
-        );
-      },
+                      ),
+                    )
+                  else
+                    ...displayCampaigns.map((campaign) {
+                      final items = byCampaignId[campaign.id] ?? const [];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        elevation: 0,
+                        color: Colors.white,
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                        ),
+                        child: Theme(
+                          data: Theme.of(context).copyWith(
+                            dividerColor: Colors.transparent,
+                          ),
+                          child: ExpansionTile(
+                            initiallyExpanded: items.isNotEmpty,
+                            tilePadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 4,
+                            ),
+                            title: Text(
+                              campaign.title,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    '₱${campaign.currentAmount.toStringAsFixed(0)} / ₱${campaign.targetAmount.toStringAsFixed(0)}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF15803D),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: items.isNotEmpty
+                                          ? const Color(0xFFFEF3C7)
+                                          : const Color(0xFFF1F5F9),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      '${items.length} PENDING',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: items.isNotEmpty
+                                            ? const Color(0xFF92400E)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            children: items.isEmpty
+                                ? const [
+                                    Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        16,
+                                        4,
+                                        16,
+                                        16,
+                                      ),
+                                      child: Text(
+                                        'No pending proofs for this campaign.',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ),
+                                  ]
+                                : items
+                                      .map(
+                                        (d) => _PendingDonationTile(
+                                          donation: d,
+                                          onTap: () =>
+                                              _openReviewDialog(context, d),
+                                        ),
+                                      )
+                                      .toList(),
+                          ),
+                        ),
+                      );
+                    }),
+
+                  const SizedBox(height: 12),
+                  Text(
+                    'VOLUNTARY DONATIONS (${voluntaryPending.length})',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                  const Text(
+                    'Direct general fund transfers awaiting receipt review',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  ),
+                  const SizedBox(height: 10),
+                  Card(
+                    elevation: 0,
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    child: voluntaryPending.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Text(
+                              'No pending voluntary donations.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Color(0xFF64748B)),
+                            ),
+                          )
+                        : Column(
+                            children: voluntaryPending
+                                .map(
+                                  (d) => _PendingDonationTile(
+                                    donation: d,
+                                    onTap: () => _openReviewDialog(context, d),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }
 
 class _PendingDonationTile extends StatelessWidget {
+  static const Color _black = Color(0xFF18181B);
+  static const Color _ustGold = Color(0xFFFEC00F);
+
   final DonationRecord donation;
   final VoidCallback onTap;
 
@@ -155,31 +259,88 @@ class _PendingDonationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.network(
-          donation.receiptImageUrl,
-          width: 48,
-          height: 48,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const Icon(Icons.receipt_long),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                donation.receiptImageUrl,
+                width: 52,
+                height: 52,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  width: 52,
+                  height: 52,
+                  color: const Color(0xFFF1F5F9),
+                  child: const Icon(
+                    Icons.receipt_long,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '₱${donation.claimedAmount.toStringAsFixed(2)} via ${donation.platformName}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${donation.donorName} (${donation.donorEmail})',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                  if (donation.referenceNumber != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Ref: ${donation.referenceNumber}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: onTap,
+              style: FilledButton.styleFrom(
+                backgroundColor: _black,
+                foregroundColor: _ustGold,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text(
+                'Verify',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ),
       ),
-      title: Text(
-        '₱${donation.claimedAmount.toStringAsFixed(2)} via ${donation.platformName}',
-        style: const TextStyle(fontWeight: FontWeight.bold),
-      ),
-      subtitle: Text(
-        '${donation.donorName} (${donation.donorEmail})'
-        '${donation.referenceNumber != null ? '\nRef: ${donation.referenceNumber}' : ''}',
-      ),
-      isThreeLine: donation.referenceNumber != null,
-      trailing: FilledButton.tonal(
-        onPressed: onTap,
-        child: const Text('Verify'),
-      ),
-      onTap: onTap,
     );
   }
 }
@@ -200,6 +361,9 @@ class _DonationReviewDialog extends StatefulWidget {
 }
 
 class _DonationReviewDialogState extends State<_DonationReviewDialog> {
+  static const Color _black = Color(0xFF18181B);
+  static const Color _ustGold = Color(0xFFFEC00F);
+
   final _adjustedAmountController = TextEditingController();
   final _noteController = TextEditingController();
   bool _showAdjustedInput = false;
@@ -212,13 +376,34 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
     super.dispose();
   }
 
+  InputDecoration _inputDecoration({
+    required String label,
+    String? prefixText,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      prefixText: prefixText,
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _black, width: 1.5),
+      ),
+    );
+  }
+
   Future<void> _handleOutcome(DonationReviewOutcome outcome) async {
     double? corrected;
     if (outcome == DonationReviewOutcome.incorrectAmount) {
       corrected = double.tryParse(_adjustedAmountController.text.trim());
       if (corrected == null || corrected <= 0) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter the valid actual amount first.')),
+          const SnackBar(
+            content: Text('Enter the valid actual amount first.'),
+            behavior: SnackBarBehavior.floating,
+          ),
         );
         return;
       }
@@ -242,6 +427,8 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(widget.controller.errorMessage ?? 'Action failed.'),
+          backgroundColor: Colors.red.shade700,
+          behavior: SnackBarBehavior.floating,
         ),
       );
     }
@@ -249,11 +436,15 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final d = widget.donation;
 
     return AlertDialog(
-      title: const Text('Verify Donation Proof'),
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text(
+        'Verify Donation Proof',
+        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+      ),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -276,16 +467,35 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
                 ),
               ),
               const SizedBox(height: 12),
-              Text('Donor: ${d.donorName} (${d.donorEmail})'),
-              Text('Platform: ${d.platformName} (${d.accountNumber})'),
+              Text(
+                'Donor: ${d.donorName} (${d.donorEmail})',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Platform: ${d.platformName} (${d.accountNumber})',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+              ),
+              const SizedBox(height: 6),
               Text(
                 'Claimed Amount: ₱${d.claimedAmount.toStringAsFixed(2)}',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
                 ),
               ),
-              if (d.referenceNumber != null)
-                Text('Reference No.: ${d.referenceNumber}'),
+              if (d.referenceNumber != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'Reference No.: ${d.referenceNumber}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
 
               if (_showAdjustedInput) ...[
@@ -294,10 +504,9 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Actual Received Amount (PHP)',
+                  decoration: _inputDecoration(
+                    label: 'Actual Received Amount (PHP)',
                     prefixText: '₱ ',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -305,10 +514,7 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
 
               TextField(
                 controller: _noteController,
-                decoration: const InputDecoration(
-                  labelText: 'Audit Note (Optional)',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: _inputDecoration(label: 'Audit Note (Optional)'),
               ),
               const SizedBox(height: 16),
 
@@ -316,12 +522,21 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF16A34A),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                   onPressed: _submitting
                       ? null
                       : () => _handleOutcome(DonationReviewOutcome.verified),
-                  icon: const Icon(Icons.verified),
+                  icon: const Icon(Icons.verified, size: 18),
                   label: const Text(
                     'Donation Verified (${CareIndex.shiftCompleted} pts)',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -330,7 +545,15 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
               // 2. Donated but Incorrect Amount
               SizedBox(
                 width: double.infinity,
-                child: FilledButton.tonalIcon(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _black,
+                    foregroundColor: _ustGold,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                   onPressed: _submitting
                       ? null
                       : () {
@@ -342,11 +565,12 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
                             );
                           }
                         },
-                  icon: const Icon(Icons.edit_note),
+                  icon: const Icon(Icons.edit_note, size: 18),
                   label: Text(
                     _showAdjustedInput
                         ? 'Confirm Corrected Amount (${CareIndex.shiftCompleted} pts)'
                         : 'Donated, Incorrect Amount',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -357,15 +581,21 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
+                    foregroundColor: const Color(0xFFB91C1C),
+                    side: const BorderSide(color: Color(0xFFFECACA)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: _submitting
                       ? null
                       : () =>
                             _handleOutcome(DonationReviewOutcome.falseDonation),
-                  icon: const Icon(Icons.gpp_bad_outlined),
+                  icon: const Icon(Icons.gpp_bad_outlined, size: 18),
                   label: const Text(
                     'False Donation (-${CareIndex.invalidProofPenalty} pts)',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
