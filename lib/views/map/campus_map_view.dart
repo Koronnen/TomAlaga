@@ -4,8 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../controllers/map_controller.dart';
 import '../../models/map_pin_model.dart';
 import '../../models/pet_model.dart';
-import '../../views/auth/login_view.dart';
 import '../../models/sighting_model.dart';
+import '../../views/auth/login_view.dart';
 import 'campus_map_canvas.dart';
 import 'campus_map_picker.dart';
 import 'log_sighting_sheet.dart';
@@ -18,6 +18,12 @@ class CampusMapView extends StatefulWidget {
 }
 
 class _CampusMapViewState extends State<CampusMapView> {
+  static const Color _yellow = Color(0xFFFEC00F);
+  static const Color _black = Color(0xFF111111);
+  static const Color _surface = Color(0xFFFAF8F2);
+  static const Color _trackBg = Color(0xFFF5F1E8);
+  static const Color _cardBorder = Color(0xFFDCD6C8);
+
   final MapController _controller = MapController();
 
   @override
@@ -34,24 +40,41 @@ class _CampusMapViewState extends State<CampusMapView> {
 
   void _showMessage(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: _black,
+        content: Text(
+          text,
+          style: GoogleFonts.inter(
+            color: Colors.white,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    );
   }
 
   ButtonStyle _buttonStyle({
     Color backgroundColor = Colors.white,
-    Color foregroundColor = Colors.black,
+    Color foregroundColor = _black,
+    bool hasBorder = false,
+    EdgeInsetsGeometry padding =
+        const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
   }) {
     return ElevatedButton.styleFrom(
       backgroundColor: backgroundColor,
       foregroundColor: foregroundColor,
       elevation: 0,
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+      shadowColor: Colors.transparent,
+      padding: padding,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(50),
-        side: const BorderSide(color: Colors.black, width: 1),
+        side: hasBorder
+            ? const BorderSide(color: _black, width: 1)
+            : BorderSide.none,
       ),
       textStyle: GoogleFonts.inter(
-        fontSize: 13,
+        fontSize: 13.5,
         fontWeight: FontWeight.bold,
       ),
     );
@@ -62,21 +85,21 @@ class _CampusMapViewState extends State<CampusMapView> {
       labelText: label,
       hintText: hint,
       labelStyle: GoogleFonts.inter(
-        color: Colors.black87,
+        color: _black,
         fontSize: 14,
         fontWeight: FontWeight.w500,
       ),
       hintStyle: GoogleFonts.inter(color: Colors.black54, fontSize: 12),
       filled: true,
-      fillColor: const Color.fromARGB(87, 254, 190, 15),
+      fillColor: _trackBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.black54),
+        borderSide: const BorderSide(color: _cardBorder, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.black87),
+        borderSide: const BorderSide(color: _black, width: 1.5),
       ),
     );
   }
@@ -89,17 +112,33 @@ class _CampusMapViewState extends State<CampusMapView> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Colors.black, width: 1),
+          side: const BorderSide(color: _cardBorder, width: 1),
         ),
-        title: Text(
-          'Add Feeding Bowl Station',
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-            color: Colors.black,
-          ),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: _yellow,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.rice_bowl, color: _black, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Add Feeding Bowl',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                  color: _black,
+                ),
+              ),
+            ),
+          ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -126,11 +165,17 @@ class _CampusMapViewState extends State<CampusMapView> {
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               'Cancel',
-              style: GoogleFonts.inter(color: Colors.black87),
+              style: GoogleFonts.inter(
+                color: Colors.black87,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           ElevatedButton(
-            style: _buttonStyle(backgroundColor: const Color(0xFFFEC00F)),
+            style: _buttonStyle(
+              backgroundColor: _yellow,
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
+            ),
             onPressed: () async {
               final email =
                   FirebaseAuth.instance.currentUser?.email ?? 'volunteer';
@@ -148,6 +193,21 @@ class _CampusMapViewState extends State<CampusMapView> {
         ],
       ),
     );
+  }
+
+  /// Drop Bowl: pick the spot in the full-screen map picker, then save.
+  Future<void> _openDropBowl() async {
+    final picked = await showCampusMapPickerOverlay(
+      context,
+      title: 'Drop Feeding Bowl',
+      pinType: PinType.bowl,
+      pinTitle: 'Feeding Bowl',
+      existingPins: _controller.allPins,
+      landmarks: _controller.landmarks,
+      confirmButtonLabel: 'Confirm Bowl Location',
+    );
+    if (picked == null || !mounted) return;
+    await _openSaveBowlDialog(picked.mapX, picked.mapY);
   }
 
   /// Quick update: move a cat's pin without writing a sighting record.
@@ -200,6 +260,7 @@ class _CampusMapViewState extends State<CampusMapView> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Colors.white,
       builder: (_) => LogSightingSheet(
         controller: _controller,
         initialPet: initialPet,
@@ -219,6 +280,20 @@ class _CampusMapViewState extends State<CampusMapView> {
     _showBowlBottomSheet(pin);
   }
 
+  Widget _sheetHandle() {
+    return Center(
+      child: Container(
+        width: 36,
+        height: 4,
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: Colors.black26,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+  }
+
   void _showPetBottomSheet(PetModel pet, MapPinModel pin) {
     showModalBottomSheet(
       context: context,
@@ -226,32 +301,32 @@ class _CampusMapViewState extends State<CampusMapView> {
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: Colors.black, width: 1),
       ),
       builder: (sheetCtx) => SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _sheetHandle(),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.black, width: 1),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _cardBorder, width: 1),
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(13),
                       child: pet.imageUrl.isNotEmpty
                           ? Image.network(
                               pet.imageUrl,
                               width: 80,
                               height: 80,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const SizedBox(
+                              errorBuilder: (_, __, ___) => const SizedBox(
                                 width: 80,
                                 height: 80,
                                 child: Icon(Icons.pets, size: 36),
@@ -274,7 +349,7 @@ class _CampusMapViewState extends State<CampusMapView> {
                           style: GoogleFonts.inter(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: Colors.black,
+                            color: _black,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -289,20 +364,19 @@ class _CampusMapViewState extends State<CampusMapView> {
                           const SizedBox(height: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
+                              horizontal: 9,
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEC00F),
+                              color: _yellow,
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: Colors.black),
                             ),
                             child: Text(
                               'Due for 7-day check-in',
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.black,
+                                color: _black,
                               ),
                             ),
                           ),
@@ -337,20 +411,31 @@ class _CampusMapViewState extends State<CampusMapView> {
                   Expanded(
                     child: ElevatedButton.icon(
                       style: _buttonStyle(
-                        backgroundColor: const Color(0xFFFEC00F),
+                        backgroundColor: _yellow,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                          horizontal: 12,
+                        ),
                       ),
                       onPressed: () {
                         Navigator.pop(sheetCtx);
-                        //_openLogWellbeingDialog(pet); placeholder daw
+                        _openLogSighting(initialPet: pet);
                       },
-                      icon: const Icon(Icons.favorite_border, size: 18),
-                      label: const Text('Log Wellbeing'),
+                      icon: const Icon(Icons.add_location_alt, size: 18),
+                      label: const Text('Log Sighting'),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton.icon(
-                      style: _buttonStyle(backgroundColor: Colors.white),
+                      style: _buttonStyle(
+                        backgroundColor: Colors.white,
+                        hasBorder: true,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                          horizontal: 12,
+                        ),
+                      ),
                       onPressed: () {
                         Navigator.pop(sheetCtx);
                         _startSightingPinUpdate(pet, pin);
@@ -361,29 +446,17 @@ class _CampusMapViewState extends State<CampusMapView> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () {
-                  Navigator.pop(sheetCtx);
-                  _openLogSighting(initialPet: pet);
-                },
-                icon: const Icon(Icons.add_location_alt),
-                label: const Text('Log Sighting'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.pop(sheetCtx);
-                  _startSightingPinUpdate(pet, pin);
-                },
-                icon: const Icon(Icons.edit_location_alt),
-                label: const Text('Quick Update Pin'),
-              ),
               if (pet.id != null) ...[
                 const SizedBox(height: 20),
+                const Divider(color: _cardBorder, height: 1),
+                const SizedBox(height: 14),
                 Text(
                   'Recent Sightings',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: _black,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 _RecentSightingsList(
@@ -402,16 +475,16 @@ class _CampusMapViewState extends State<CampusMapView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color.fromARGB(255, 223, 223, 223),
+        color: _trackBg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.black),
+        border: Border.all(color: _cardBorder, width: 1),
       ),
       child: Text(
         text,
         style: GoogleFonts.inter(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: Colors.black,
+          color: _black,
         ),
       ),
     );
@@ -423,41 +496,61 @@ class _CampusMapViewState extends State<CampusMapView> {
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: Colors.black, width: 1),
       ),
       builder: (_) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _sheetHandle(),
               Row(
                 children: [
-                  const Icon(Icons.rice_bowl, color: Colors.black, size: 24),
-                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: _yellow,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.rice_bowl,
+                      color: _black,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       pin.title,
                       style: GoogleFonts.inter(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: Colors.black,
+                        color: _black,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 '${pin.zoneName}${pin.nearestLandmark != null ? ' • Near ${pin.nearestLandmark}' : ''}',
                 style: GoogleFonts.inter(fontSize: 13, color: Colors.black87),
               ),
               if (pin.subtitle.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text(
-                  pin.subtitle,
-                  style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _trackBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _cardBorder, width: 1),
+                  ),
+                  child: Text(
+                    pin.subtitle,
+                    style: GoogleFonts.inter(fontSize: 13, color: _black),
+                  ),
                 ),
               ],
             ],
@@ -467,26 +560,134 @@ class _CampusMapViewState extends State<CampusMapView> {
     );
   }
 
-  Widget _buildLayerChip(String label, MapLayerFilter filter) {
+  Widget _buildSegmentedSegment(String label, MapLayerFilter filter) {
     final selected = _controller.layerFilter == filter;
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: GoogleFonts.inter(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: Colors.black,
+    return GestureDetector(
+      onTap: () => _controller.setLayerFilter(filter),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? _black : Colors.transparent,
+          borderRadius: BorderRadius.circular(50),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: selected ? _yellow : _black,
+          ),
         ),
       ),
-      selected: selected,
-      showCheckmark: false,
-      selectedColor: const Color(0xFFFEC00F),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(50),
-        side: const BorderSide(color: Colors.black, width: 1),
+    );
+  }
+
+  Widget _buildFilterCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _cardBorder, width: 1),
       ),
-      onSelected: (_) => _controller.setLayerFilter(filter),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Filters:',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: _black,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: _trackBg,
+                        borderRadius: BorderRadius.circular(50),
+                        border: Border.all(color: _cardBorder, width: 1),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildSegmentedSegment('Both', MapLayerFilter.all),
+                          _buildSegmentedSegment(
+                            'Feeding Bowls',
+                            MapLayerFilter.bowls,
+                          ),
+                          _buildSegmentedSegment('Pets', MapLayerFilter.cats),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: _surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _black, width: 1),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.location_on,
+                  size: 18,
+                  color: _yellow,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: _controller.selectedZoneId,
+                      dropdownColor: Colors.white,
+                      icon: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: _black,
+                      ),
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: _black,
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: 'all',
+                          child: Text('All Campus Zones'),
+                        ),
+                        ...MapPinModel.zones.entries.map(
+                          (e) => DropdownMenuItem(
+                            value: e.key,
+                            child: Text(e.value),
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) _controller.setZoneFilter(val);
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -495,20 +696,27 @@ class _CampusMapViewState extends State<CampusMapView> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
-        final isPlacing = _controller.placementMode != PinPlacementMode.none;
-
         return Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: _surface,
           appBar: AppBar(
-            title: Text("UST Campus Map", style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
-            backgroundColor: Colors.transparent,
+            backgroundColor: _black,
+            surfaceTintColor: Colors.transparent,
             elevation: 0,
+            titleSpacing: 16,
+            title: Text(
+              'UST Campus Map',
+              style: GoogleFonts.inter(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
             actions: [
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: IconButton(
-                  icon: const Icon(Icons.logout),
-                  color: const Color(0xFFFEC00F),
+                  icon: const Icon(Icons.logout, size: 19),
+                  tooltip: 'Sign out',
                   onPressed: () async {
                     await FirebaseAuth.instance.signOut();
                     if (!context.mounted) return;
@@ -517,127 +725,105 @@ class _CampusMapViewState extends State<CampusMapView> {
                     );
                   },
                   style: IconButton.styleFrom(
-                    backgroundColor: const Color(0xFFFEC00F),
-                    foregroundColor: Colors.black,         
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    backgroundColor: const Color(0xFF1F1D18),
+                    foregroundColor: _yellow,
+                    side: BorderSide(
+                      color: _yellow.withValues(alpha: 0.45),
+                      width: 1,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
             ],
           ),
-          floatingActionButton: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (!isPlacing) ...[
-                FloatingActionButton.extended(
-                  heroTag: 'log_sighting_fab',
-                  onPressed: () => _openLogSighting(),
-                  icon: const Icon(Icons.add_location_alt),
-                  label: const Text('Log Sighting'),
-                ),
-                const SizedBox(height: 12),
-              ],
-              FloatingActionButton.extended(
-                heroTag: 'drop_bowl_fab',
-                onPressed: () =>
-                    _controller.togglePlacementMode(type: PinType.bowl),
-                icon: Icon(isPlacing ? Icons.close : Icons.rice_bowl),
-                label: Text(isPlacing ? 'Cancel' : 'Drop Bowl'),
-              ),
-            ],
-          ),
-          body: Column(
-            children: [
-              if (_controller.isLoading)
-                const LinearProgressIndicator(color: Color(0xFFFEC00F)),
-              if (_controller.errorMessage != null)
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(
-                    _controller.errorMessage!,
-                    style: GoogleFonts.inter(
-                      color: const Color.fromARGB(255, 113, 3, 3),
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 15),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Filters: ', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold)),
-                        Row(
-                          children: [
-                            _buildLayerChip('Both', MapLayerFilter.all),
-                            const SizedBox(width: 6),
-                            _buildLayerChip('Feeding Bowls', MapLayerFilter.bowls),
-                            const SizedBox(width: 6),
-                            _buildLayerChip('Pets', MapLayerFilter.cats),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: const Color.fromARGB(255, 223, 223, 223),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.black, width: 1),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          isExpanded: true,
-                          value: _controller.selectedZoneId,
-                          dropdownColor: Colors.white,
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black,
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_controller.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 10),
+                          child: LinearProgressIndicator(
+                            color: _yellow,
+                            backgroundColor: _trackBg,
                           ),
-                          items: [
-                            const DropdownMenuItem(
-                              value: 'all',
-                              child: Text('All Campus Zones'),
+                        ),
+                      if (_controller.errorMessage != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Text(
+                            _controller.errorMessage!,
+                            style: GoogleFonts.inter(
+                              color: const Color.fromARGB(255, 113, 3, 3),
+                              fontSize: 12,
                             ),
-                            ...MapPinModel.zones.entries.map(
-                              (e) => DropdownMenuItem(
-                                value: e.key,
-                                child: Text(e.value),
-                              ),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) _controller.setZoneFilter(val);
-                          },
+                          ),
+                        ),
+                      _buildFilterCard(),
+                      const SizedBox(height: 14),
+                      CampusMapCanvas(
+                        interactive: false,
+                        pins: _controller.filteredPins,
+                        landmarks: _controller.landmarks,
+                        onPinTap: _handlePinTap,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Tap any cat or bowl pin on the map to inspect or update.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: Colors.black54,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              style: _buttonStyle(
+                                backgroundColor: _yellow,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 15,
+                                  horizontal: 12,
+                                ),
+                              ),
+                              onPressed: () => _openLogSighting(),
+                              icon: const Icon(Icons.add_location_alt, size: 18),
+                              label: const Text('Log Sighting'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              style: _buttonStyle(
+                                backgroundColor: Colors.white,
+                                hasBorder: true,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 15,
+                                  horizontal: 12,
+                                ),
+                              ),
+                              onPressed: _openDropBowl,
+                              icon: const Icon(Icons.rice_bowl, size: 18),
+                              label: const Text('Drop Bowl'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: CampusMapCanvas(
-                  pins: _controller.filteredPins,
-                  draftPin: _controller.draftPin,
-                  placementMode: _controller.placementMode,
-                  landmarks: _controller.landmarks,
-                  confirmButtonLabel: 'Confirm Bowl Location',
-                  onPlacementModeChanged: _controller.setPlacementMode,
-                  onDraftChanged: _controller.updateDraftCoordinate,
-                  onConfirmedLocation: _openSaveBowlDialog,
-                  onPinTap: _handlePinTap,
-                ),
-              ),
-              
-            ],
+            ),
           ),
         );
       },
@@ -708,7 +894,10 @@ class _RecentSightingsListState extends State<_RecentSightingsList> {
               child: SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFF111111),
+                ),
               ),
             ),
           );
@@ -723,7 +912,14 @@ class _RecentSightingsListState extends State<_RecentSightingsList> {
               dense: true,
               contentPadding: EdgeInsets.zero,
               leading: _thumb(s),
-              title: Text(s.location.isNotEmpty ? s.location : 'Campus'),
+              title: Text(
+                s.location.isNotEmpty ? s.location : 'Campus',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: const Color(0xFF111111),
+                ),
+              ),
               subtitle: Text(
                 s.notes.isNotEmpty
                     ? '${s.notes}\n${_relativeTime(s.createdAt)}'

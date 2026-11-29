@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../controllers/map_controller.dart';
@@ -319,13 +320,32 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: _submitting ? null : _submit,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFEC00F),
+                foregroundColor: Colors.black,
+                disabledBackgroundColor: Colors.grey.shade300,
+                disabledForegroundColor: Colors.black38,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+                textStyle: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(50),
+                  side: const BorderSide(color: Colors.black, width: 1),
+                ),
+              ),
               icon: _submitting
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.black,
+                      ),
                     )
-                  : const Icon(Icons.check),
+                  : const Icon(Icons.check, size: 18),
               label: Text(_submitting ? 'Saving...' : 'Save Sighting'),
             ),
           ],

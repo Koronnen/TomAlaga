@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../models/map_pin_model.dart';
 import 'campus_map_canvas.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Returned when the user confirms a pin inside the full-screen map overlay.
 class PickedMapLocation {
@@ -33,7 +33,7 @@ Future<PickedMapLocation?> showCampusMapPickerOverlay(
 }) {
   return Navigator.of(context).push<PickedMapLocation>(
     MaterialPageRoute(
-      fullscreenDialog: true, // Uses close (X) button & avoids iOS swipe-back vs pan conflict
+      fullscreenDialog: true,
       builder: (_) => _FullScreenMapPickerPage(
         title: title,
         pinType: pinType,
@@ -57,7 +57,7 @@ class CampusMapPickerField extends StatelessWidget {
   final String pinTitle;
   final String overlayTitle;
   final String? errorText;
-  final String? pinImageUrl; // optional cat photo for the preview marker
+  final String? pinImageUrl;
 
   const CampusMapPickerField({
     super.key,
@@ -109,31 +109,28 @@ class CampusMapPickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = errorText != null
-        ? Theme.of(context).colorScheme.error
-        : Theme.of(context).dividerColor;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           onTap: () => _openOverlay(context),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
             child: AspectRatio(
               aspectRatio: 1,
               child: Container(
                 foregroundDecoration: BoxDecoration(
                   border: Border.all(
-                      color: errorText != null ? Colors.white : Colors.black,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
+                    color: errorText != null
+                        ? Theme.of(context).colorScheme.error
+                        : const Color(0xFF111111),
+                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // Read-only preview so form scrolling never fights map panning
                     IgnorePointer(
                       child: CampusMapCanvas(
                         pins: _previewPins,
@@ -146,13 +143,28 @@ class CampusMapPickerField extends StatelessWidget {
                       bottom: 10,
                       right: 10,
                       child: FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(backgroundColor: Color(0xFFFEC00F), foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFFEC00F),
+                          foregroundColor: const Color(0xFF111111),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 12,
+                          ),
+                        ),
                         onPressed: () => _openOverlay(context),
                         icon: Icon(
-                          value == null ? Icons.add_location_alt : Icons.edit_location_alt,
+                          value == null
+                              ? Icons.add_location_alt
+                              : Icons.edit_location_alt,
                           size: 18,
                         ),
-                        label: Text(value == null ? 'Tap to Pin Map' : 'Adjust Pin', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold)),
+                        label: Text(
+                          value == null ? 'Tap to Pin Map' : 'Adjust Pin',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -172,7 +184,9 @@ class CampusMapPickerField extends StatelessWidget {
           Text(
             errorText ?? 'Tap the map above to open full-screen pin placement.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: errorText != null ? Theme.of(context).colorScheme.error : null,
+                  color: errorText != null
+                      ? Theme.of(context).colorScheme.error
+                      : null,
                 ),
           ),
       ],
@@ -211,8 +225,6 @@ class _FullScreenMapPickerPageState extends State<_FullScreenMapPickerPage> {
   @override
   void initState() {
     super.initState();
-    // If re-editing an existing pin, open in tapToPin with that pin visible;
-    // otherwise open in centerPin for easy mobile panning.
     if (widget.initialLocation != null) {
       _mode = PinPlacementMode.tapToPin;
       _draftPin = _buildDraft(
@@ -274,7 +286,21 @@ class _FullScreenMapPickerPageState extends State<_FullScreenMapPickerPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      backgroundColor: const Color(0xFFFAF8F2),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF111111),
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: Text(
+          widget.title,
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+      ),
       body: SafeArea(
         child: CampusMapCanvas(
           pins: widget.existingPins,
