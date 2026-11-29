@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../models/map_pin_model.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../models/map_pin_model.dart';
 
 class CampusMapCanvas extends StatefulWidget {
   final String mapPath;
@@ -16,6 +16,11 @@ class CampusMapCanvas extends StatefulWidget {
   final bool showPlacementOverlay;
   final String confirmButtonLabel;
 
+  /// When true (default) the map can be panned/zoomed and used for pin
+  /// placement. When false it renders as a stationary, framed 1:1 card
+  /// (no InteractiveViewer) where pins are still tappable via [onPinTap].
+  final bool interactive;
+
   const CampusMapCanvas({
     super.key,
     this.mapPath = 'assets/maps/ust_campus_map.png',
@@ -30,6 +35,7 @@ class CampusMapCanvas extends StatefulWidget {
     this.showModeToggle = true,
     this.showPlacementOverlay = true,
     this.confirmButtonLabel = 'Confirm Pin Location',
+    this.interactive = true,
   });
 
   @override
@@ -37,6 +43,9 @@ class CampusMapCanvas extends StatefulWidget {
 }
 
 class _CampusMapCanvasState extends State<CampusMapCanvas> {
+  static const Color _yellow = Color(0xFFFEC00F);
+  static const Color _black = Color(0xFF111111);
+
   final TransformationController _transformController =
       TransformationController();
 
@@ -90,6 +99,20 @@ class _CampusMapCanvasState extends State<CampusMapCanvas> {
   }
 
   static const double _catMarkerSize = 40;
+  static const double _bowlMarkerSize = 32;
+
+  /// Minimum gap between a marker and the map edge, so markers near the
+  /// perimeter (e.g. Gate 7) are never sliced by the map's clip.
+  static const double _edgeInset = 4;
+
+  /// Clamps a marker's top-left coordinate so the whole marker stays inside
+  /// the 1:1 map bounds.
+  double _clampToMap(double value, double itemSize) {
+    final min = _edgeInset;
+    final max = _mapSize - itemSize - _edgeInset;
+    if (max < min) return (_mapSize - itemSize) / 2;
+    return value.clamp(min, max).toDouble();
+  }
 
   Widget _buildPinMarker(MapPinModel pin) {
     final x = pin.mapX * _mapSize;
@@ -97,23 +120,22 @@ class _CampusMapCanvasState extends State<CampusMapCanvas> {
 
     if (pin.type == PinType.bowl) {
       return Positioned(
-        left: x - 16,
-        top: y - 32,
+        left: _clampToMap(x - _bowlMarkerSize / 2, _bowlMarkerSize),
+        top: _clampToMap(y - _bowlMarkerSize, _bowlMarkerSize),
         child: GestureDetector(
           onTap: () => widget.onPinTap?.call(pin),
           child: Icon(
             Icons.rice_bowl,
             color: Colors.blue.shade700,
-            size: 32,
+            size: _bowlMarkerSize,
           ),
         ),
       );
     }
 
-    // Cat markers are circular photo avatars centered on the sighting spot.
     return Positioned(
-      left: x - _catMarkerSize / 2,
-      top: y - _catMarkerSize / 2,
+      left: _clampToMap(x - _catMarkerSize / 2, _catMarkerSize),
+      top: _clampToMap(y - _catMarkerSize / 2, _catMarkerSize),
       child: GestureDetector(
         onTap: () => widget.onPinTap?.call(pin),
         child: _CatPhotoMarker(pin: pin, size: _catMarkerSize),
@@ -121,8 +143,77 @@ class _CampusMapCanvasState extends State<CampusMapCanvas> {
     );
   }
 
+  /// Map image + pins (+ draft pin in tap-to-pin mode). Shared by the
+  /// interactive and stationary layouts.
+  Widget _buildMapSurface() {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: widget.placementMode == PinPlacementMode.tapToPin
+          ? (details) {
+              final nx = (details.localPosition.dx / _mapSize).clamp(0.0, 1.0);
+              final ny = (details.localPosition.dy / _mapSize).clamp(0.0, 1.0);
+              widget.onDraftChanged?.call(nx, ny);
+            }
+          : null,
+      child: Stack(
+        children: [
+          RepaintBoundary(
+            child: Image.asset(
+              widget.mapPath,
+              width: _mapSize,
+              height: _mapSize,
+              fit: BoxFit.fill,
+            ),
+          ),
+          ...widget.pins.map(_buildPinMarker),
+          if (widget.placementMode == PinPlacementMode.tapToPin &&
+              widget.draftPin != null)
+            Positioned(
+              left: widget.draftPin!.mapX * _mapSize - 18,
+              top: widget.draftPin!.mapY * _mapSize - 36,
+              child: const Icon(
+                Icons.location_on,
+                color: Colors.red,
+                size: 36,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Stationary framed map card: 1:1, rounded corners, 1px black border.
+  Widget _buildStationaryMap() {
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _black, width: 1),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final side = constraints.biggest.shortestSide;
+            _mapSize = side > 0 ? side : 1;
+            _viewportWidth = _mapSize;
+            _viewportHeight = _mapSize;
+            return SizedBox(
+              width: _mapSize,
+              height: _mapSize,
+              child: _buildMapSurface(),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!widget.interactive) return _buildStationaryMap();
+
     final isPlacing = widget.placementMode != PinPlacementMode.none;
     final currentX = widget.placementMode == PinPlacementMode.centerPin
         ? _centerNormX
@@ -166,42 +257,7 @@ class _CampusMapCanvasState extends State<CampusMapCanvas> {
               child: SizedBox(
                 width: _mapSize,
                 height: _mapSize,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: widget.placementMode == PinPlacementMode.tapToPin
-                      ? (details) {
-                          final nx = (details.localPosition.dx / _mapSize)
-                              .clamp(0.0, 1.0);
-                          final ny = (details.localPosition.dy / _mapSize)
-                              .clamp(0.0, 1.0);
-                          widget.onDraftChanged?.call(nx, ny);
-                        }
-                      : null,
-                  child: Stack(
-                    children: [
-                      RepaintBoundary(
-                        child: Image.asset(
-                          widget.mapPath,
-                          width: _mapSize,
-                          height: _mapSize,
-                          fit: BoxFit.fill,
-                        ),
-                      ),
-                      ...widget.pins.map(_buildPinMarker),
-                      if (widget.placementMode == PinPlacementMode.tapToPin &&
-                          widget.draftPin != null)
-                        Positioned(
-                          left: widget.draftPin!.mapX * _mapSize - 18,
-                          top: widget.draftPin!.mapY * _mapSize - 36,
-                          child: const Icon(
-                            Icons.location_on,
-                            color: Colors.red,
-                            size: 36,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                child: _buildMapSurface(),
               ),
             ),
             if (widget.placementMode == PinPlacementMode.centerPin)
@@ -218,119 +274,129 @@ class _CampusMapCanvasState extends State<CampusMapCanvas> {
                 ),
               ),
             if (isPlacing && widget.showPlacementOverlay)
-            Positioned(
-              top: 10,
-              left: 12,
-              right: 12,
-              child: Card(
-                color: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: Colors.black, width: 1),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
+              Positioned(
+                top: 10,
+                left: 12,
+                right: 12,
+                child: Card(
+                  color: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: const BorderSide(color: Color(0xFFDCD6C8), width: 1),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        activeLandmark != null
-                            ? 'Near $activeLandmark -- $activeZoneName'
-                            : activeZoneName,
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          activeLandmark != null
+                              ? 'Near $activeLandmark — $activeZoneName'
+                              : activeZoneName,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: _black,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '(${currentX.toStringAsFixed(2)}, ${currentY.toStringAsFixed(2)})',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: Colors.black87,
+                        const SizedBox(height: 2),
+                        Text(
+                          '(${currentX.toStringAsFixed(2)}, ${currentY.toStringAsFixed(2)})',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: Colors.black54,
+                          ),
                         ),
-                      ),
-                      if (widget.showModeToggle &&
-                          widget.onPlacementModeChanged != null) ...[
-                        const SizedBox(height: 10),
-                        SegmentedButton<PinPlacementMode>(
-                          style: ButtonStyle(
-                            backgroundColor: WidgetStateProperty.resolveWith((states) {
-                              if (states.contains(WidgetState.selected)) {
-                                return const Color(0xFFFEC00F);
-                              }
-                              return Colors.white;
-                            }),
-                            foregroundColor: const WidgetStatePropertyAll(Colors.black),
-                            side: const WidgetStatePropertyAll(
-                              BorderSide(color: Colors.black, width: 1),
-                            ),
-                            textStyle: WidgetStatePropertyAll(
-                              GoogleFonts.inter(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
+                        if (widget.showModeToggle &&
+                            widget.onPlacementModeChanged != null) ...[
+                          const SizedBox(height: 10),
+                          SegmentedButton<PinPlacementMode>(
+                            style: ButtonStyle(
+                              backgroundColor:
+                                  WidgetStateProperty.resolveWith((states) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return _black;
+                                }
+                                return Colors.white;
+                              }),
+                              foregroundColor:
+                                  WidgetStateProperty.resolveWith((states) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return _yellow;
+                                }
+                                return _black;
+                              }),
+                              side: const WidgetStatePropertyAll(
+                                BorderSide(color: _black, width: 1),
+                              ),
+                              textStyle: WidgetStatePropertyAll(
+                                GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
+                            segments: const [
+                              ButtonSegment(
+                                value: PinPlacementMode.centerPin,
+                                label: Text('Center Pin'),
+                                icon: Icon(Icons.my_location, size: 16),
+                              ),
+                              ButtonSegment(
+                                value: PinPlacementMode.tapToPin,
+                                label: Text('Tap Map'),
+                                icon: Icon(Icons.touch_app, size: 16),
+                              ),
+                            ],
+                            selected: {widget.placementMode},
+                            onSelectionChanged: (set) =>
+                                widget.onPlacementModeChanged!(set.first),
                           ),
-                          segments: const [
-                            ButtonSegment(
-                              value: PinPlacementMode.centerPin,
-                              label: Text('Center Pin'),
-                              icon: Icon(Icons.my_location, size: 16),
-                            ),
-                            ButtonSegment(
-                              value: PinPlacementMode.tapToPin,
-                              label: Text('Tap Map'),
-                              icon: Icon(Icons.touch_app, size: 16),
-                            ),
-                          ],
-                          selected: {widget.placementMode},
-                          onSelectionChanged: (set) =>
-                              widget.onPlacementModeChanged!(set.first),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          if (isPlacing &&
-              widget.showPlacementOverlay &&
-              widget.onConfirmedLocation != null)
-            Positioned(
-              bottom: 14,
-              left: 16,
-              right: 16,
-              child: FilledButton.icon(
-                onPressed: widget.placementMode == PinPlacementMode.tapToPin &&
-                        widget.draftPin == null
-                    ? null
-                    : _handleConfirm,
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFFEC00F),
-                  foregroundColor: Colors.black,
-                  disabledBackgroundColor: Colors.grey.shade300,
-                  disabledForegroundColor: Colors.black38,
-                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-                  textStyle: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+            if (isPlacing &&
+                widget.showPlacementOverlay &&
+                widget.onConfirmedLocation != null)
+              Positioned(
+                bottom: 14,
+                left: 16,
+                right: 16,
+                child: FilledButton.icon(
+                  onPressed:
+                      widget.placementMode == PinPlacementMode.tapToPin &&
+                              widget.draftPin == null
+                          ? null
+                          : _handleConfirm,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _yellow,
+                    foregroundColor: _black,
+                    disabledBackgroundColor: Colors.grey.shade300,
+                    disabledForegroundColor: Colors.black38,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 15,
+                      horizontal: 20,
+                    ),
+                    textStyle: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(50),
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(50),
-                    side: const BorderSide(color: Colors.black, width: 1),
-                  ),
+                  icon: const Icon(Icons.check, size: 18),
+                  label: Text(widget.confirmButtonLabel),
                 ),
-                icon: const Icon(Icons.check, size: 18),
-                label: Text(widget.confirmButtonLabel),
               ),
-            ),
           ],
         );
       },

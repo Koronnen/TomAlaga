@@ -46,7 +46,7 @@ class QuestModel {
   });
 
   bool get isShiftLinked => shiftId != null && shiftId!.isNotEmpty;
-  bool get isHealthcare => category == 'healthcare';
+  bool get isHealthcare => category.trim().toLowerCase() == 'healthcare';
   int get rewardPoints => isShiftLinked ? 25 : 20;
 
   String get claimerDisplayName {
