@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../controllers/donation_controller.dart';
@@ -13,6 +14,7 @@ class HomepageDonationSection extends StatelessWidget {
 
   /// Optional map of petId -> photoUrl so single-pet campaigns display that pet's photo.
   final Map<String, String> petPhotoLookup;
+  final double horizontalPadding;
 
   const HomepageDonationSection({
     super.key,
@@ -21,6 +23,7 @@ class HomepageDonationSection extends StatelessWidget {
     required this.currentUserEmail,
     required this.currentUserName,
     this.petPhotoLookup = const {},
+    this.horizontalPadding = 16,
   });
 
   void _openDonateSheet(
@@ -70,7 +73,7 @@ class HomepageDonationSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
               child: Text(
                 'Donation Corner',
                 style: theme.textTheme.titleLarge?.copyWith(
@@ -91,10 +94,24 @@ class HomepageDonationSection extends StatelessWidget {
                   );
                 }
 
+                if (campaignSnap.hasError) {
+                  return Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontalPadding,
+                    ),
+                    child: Text(
+                      'Could not load donation campaigns: ${campaignSnap.error}',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  );
+                }
+
                 final campaigns = campaignSnap.data ?? const [];
                 if (campaigns.isEmpty) {
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontalPadding,
+                    ),
                     child: Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -107,29 +124,37 @@ class HomepageDonationSection extends StatelessWidget {
                   );
                 }
 
-                return SizedBox(
-                  height: 335,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: campaigns.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) {
-                      final campaign = campaigns[index];
-                      return SizedBox(
-                        width: 290,
-                        child: CampaignCard(
-                          campaign: campaign,
-                          petPhotoLookup: petPhotoLookup,
-                          onDonate: () => _openDonateSheet(
-                            context,
-                            campaign: campaign,
-                            defaultAccounts: defaultAccounts,
-                          ),
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final cardWidth =
+                        constraints.maxWidth - horizontalPadding * 2;
+                    return SizedBox(
+                      height: 335,
+                      child: ListView.separated(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: horizontalPadding,
                         ),
-                      );
-                    },
-                  ),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: campaigns.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        itemBuilder: (context, index) {
+                          final campaign = campaigns[index];
+                          return SizedBox(
+                            width: cardWidth,
+                            child: CampaignCard(
+                              campaign: campaign,
+                              petPhotoLookup: petPhotoLookup,
+                              onDonate: () => _openDonateSheet(
+                                context,
+                                campaign: campaign,
+                                defaultAccounts: defaultAccounts,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
                 );
               },
             ),
@@ -138,7 +163,7 @@ class HomepageDonationSection extends StatelessWidget {
 
             // 2. Voluntary Donation Banner
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
               child: Card(
                 elevation: 0,
                 color: theme.colorScheme.secondaryContainer.withOpacity(0.55),
@@ -194,7 +219,7 @@ class HomepageDonationSection extends StatelessWidget {
   }
 }
 
-class CampaignCard extends StatelessWidget {
+class CampaignCard extends StatefulWidget {
   final DonationCampaign campaign;
   final Map<String, String> petPhotoLookup;
   final VoidCallback onDonate;
@@ -206,22 +231,104 @@ class CampaignCard extends StatelessWidget {
     required this.onDonate,
   });
 
-  String? _resolveHeaderImage() {
-    if (campaign.hasSinglePet) {
-      final petId = campaign.concernedPetIds.first;
-      final lookedUp = petPhotoLookup[petId];
-      if (lookedUp != null && lookedUp.isNotEmpty) return lookedUp;
-      if ((campaign.singlePetPhotoUrl ?? '').isNotEmpty) {
-        return campaign.singlePetPhotoUrl;
-      }
+  @override
+  State<CampaignCard> createState() => _CampaignCardState();
+}
+
+class _CampaignCardState extends State<CampaignCard> {
+  Future<String?>? _petImageFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPetImage();
+  }
+
+  @override
+  void didUpdateWidget(CampaignCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldPetId = oldWidget.campaign.hasSinglePet
+        ? oldWidget.campaign.concernedPetIds.first
+        : null;
+    final newPetId = widget.campaign.hasSinglePet
+        ? widget.campaign.concernedPetIds.first
+        : null;
+    if (oldWidget.campaign.id != widget.campaign.id ||
+        oldPetId != newPetId ||
+        oldWidget.campaign.singlePetPhotoUrl !=
+            widget.campaign.singlePetPhotoUrl ||
+        oldWidget.petPhotoLookup[oldPetId] != widget.petPhotoLookup[newPetId]) {
+      _loadPetImage();
     }
-    return campaign.fillerImageUrl;
+  }
+
+  void _loadPetImage() {
+    final campaign = widget.campaign;
+    if (!campaign.hasSinglePet ||
+        (campaign.singlePetPhotoUrl ?? '').isNotEmpty ||
+        (widget.petPhotoLookup[campaign.concernedPetIds.first] ?? '')
+            .isNotEmpty) {
+      _petImageFuture = null;
+      return;
+    }
+
+    final petId = campaign.concernedPetIds.first;
+    _petImageFuture = FirebaseFirestore.instance
+        .collection('pets')
+        .doc(petId)
+        .get()
+        .then((snapshot) {
+          final data = snapshot.data();
+          final imageUrl = data?['imageUrl'] ?? data?['photoUrl'];
+          return imageUrl is String && imageUrl.isNotEmpty ? imageUrl : null;
+        });
+  }
+
+  Widget _buildImage(String? imageUrl, {required bool isSinglePet}) {
+    return SizedBox(
+      height: 125,
+      width: double.infinity,
+      child: imageUrl != null && imageUrl.isNotEmpty
+          ? Image.network(
+              imageUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+                  _FillerPlaceholder(isSinglePet: isSinglePet),
+            )
+          : _FillerPlaceholder(isSinglePet: isSinglePet),
+    );
+  }
+
+  Widget _buildHeaderImage() {
+    final campaign = widget.campaign;
+    if (!campaign.hasSinglePet) {
+      return _buildImage(campaign.fillerImageUrl, isSinglePet: false);
+    }
+
+    final petId = campaign.concernedPetIds.first;
+    final imageUrl = widget.petPhotoLookup[petId] ?? campaign.singlePetPhotoUrl;
+    if (imageUrl != null && imageUrl.isNotEmpty) {
+      return _buildImage(imageUrl, isSinglePet: true);
+    }
+
+    final future = _petImageFuture;
+    if (future == null) {
+      return _buildImage(campaign.fillerImageUrl, isSinglePet: true);
+    }
+
+    return FutureBuilder<String?>(
+      future: future,
+      builder: (context, snapshot) => _buildImage(
+        snapshot.data ?? campaign.fillerImageUrl,
+        isSinglePet: true,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final campaign = widget.campaign;
     final theme = Theme.of(context);
-    final imageUrl = _resolveHeaderImage();
     final targetDateStr =
         '${campaign.targetDate.month}/${campaign.targetDate.day}/${campaign.targetDate.year}';
 
@@ -232,18 +339,7 @@ class CampaignCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Pet Image (if 1 pet) or Filler Image (if multiple / 0 pets)
-          SizedBox(
-            height: 125,
-            width: double.infinity,
-            child: imageUrl != null && imageUrl.isNotEmpty
-                ? Image.network(
-                    imageUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        _FillerPlaceholder(isSinglePet: campaign.hasSinglePet),
-                  )
-                : _FillerPlaceholder(isSinglePet: campaign.hasSinglePet),
-          ),
+          _buildHeaderImage(),
 
           Expanded(
             child: Padding(
@@ -320,7 +416,7 @@ class CampaignCard extends StatelessWidget {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: onDonate,
+                      onPressed: widget.onDonate,
                       child: const Text('Donate'),
                     ),
                   ),
