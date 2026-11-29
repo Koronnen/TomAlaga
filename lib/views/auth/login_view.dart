@@ -369,8 +369,9 @@ class _LoginViewState extends State<LoginView> {
                                   : Text(
                                       'Log In',
                                       style: GoogleFonts.inter(
-                                        fontSize: 18,
+                                        fontSize: 14,
                                         color: Colors.black,
+                                        fontWeight: FontWeight.bold,
                                       ),
                                     ),
                             ),
