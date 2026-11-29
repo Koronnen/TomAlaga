@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
-
+import '../models/care_index_log_model.dart';
 import '../models/quest_model.dart';
 import '../models/shift_model.dart';
 
@@ -246,9 +246,19 @@ class ShiftController extends ChangeNotifier {
         });
 
         if (isLateCancel && userSnap != null && userSnap.exists) {
-          final currentPts =
-              (userSnap.data()?['careIndex'] as num?)?.toInt() ?? 0;
-          tx.update(userRef, {'careIndex': (currentPts - 5).clamp(0, 999999)});
+          final currentPts = (userSnap.data()?['careIndex'] as num?)?.toInt() ?? 0;
+          final nextPts = (currentPts - 5).clamp(0, 999999);
+          final actualDelta = nextPts - currentPts;
+          if (actualDelta != 0) {
+            tx.update(userRef, {'careIndex': nextPts});
+            final log = CareIndexLog(
+              uid: uid,
+              activityType: CareActivityType.shift,
+              points: actualDelta,
+              description: 'Late cancel: ${shift.title}',
+            );
+            tx.set(userRef.collection('care_index_logs').doc(), log.toMap());
+          }
         }
       });
 

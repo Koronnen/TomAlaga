@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'care_index_model.dart';
 
 enum CareActivityType {
-  quest('quest', 'Quest', 10),
-  healthCheck('health_check', 'Health Check', 8),
-  donation('donation', 'Donation', 15),
-  feedingRun('feeding_run', 'Feeding Run', 5);
+  quest('quest', 'Quest', CareIndex.questCompleted),
+  shift('shift', 'Shift', CareIndex.shiftCompleted),
+  healthCheck('health_check', 'Health Check', CareIndex.healthCheckLogged),
+  donation('donation', 'Donation', CareIndex.shiftCompleted),
+  feedingRun('feeding_run', 'Feeding Run', CareIndex.questCompleted);
 
   final String value;
   final String label;
@@ -12,7 +14,6 @@ enum CareActivityType {
 
   const CareActivityType(this.value, this.label, this.defaultPoints);
 
-  /// Falls back to [quest] for unknown values.
   static CareActivityType fromValue(String? value) {
     return CareActivityType.values.firstWhere(
       (e) => e.value == value,
