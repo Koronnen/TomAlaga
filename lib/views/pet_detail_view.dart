@@ -25,6 +25,8 @@ class PetDetailView extends StatefulWidget {
 }
 
 class _PetDetailViewState extends State<PetDetailView> {
+  static const Color _yellow = Color(0xFFFEC00F);
+  
   static const Map<String, Set<String>> _directoryAreaPinIds = {
     'Area 1': {'area_1', 'zone_1_nw'},
     'Area 2': {'area_2', 'zone_2_nc'},
@@ -257,7 +259,7 @@ class _PetDetailViewState extends State<PetDetailView> {
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
         backgroundColor: selected
-            ? const Color(0xFFFEC00F)
+            ? _yellow
             : const Color.fromARGB(255, 223, 223, 223),
         foregroundColor: textColor,
         elevation: 0,
@@ -507,7 +509,7 @@ class _PetDetailViewState extends State<PetDetailView> {
               selected: isSelected,
               showCheckmark: false,
               backgroundColor: Colors.white,
-              selectedColor: const Color(0xFFFEC00F),
+              selectedColor: _yellow,
               side: const BorderSide(color: Colors.black),
               labelStyle: GoogleFonts.inter(
                 color: Colors.black,
@@ -610,7 +612,7 @@ class _PetDetailViewState extends State<PetDetailView> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEC00F),
+                        color: _yellow,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: Colors.black),
                       ),
@@ -737,7 +739,7 @@ class _PetDetailViewState extends State<PetDetailView> {
                     : const Icon(Icons.send),
                 label: Text(_isPostingReview ? 'Posting...' : 'Post Review'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFEC00F),
+                  backgroundColor: _yellow,
                   foregroundColor: Colors.black,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(50),
