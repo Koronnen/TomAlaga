@@ -15,7 +15,7 @@ class PetRegistrationView extends StatefulWidget {
 }
 
 class _PetRegistrationViewState extends State<PetRegistrationView> {
-  static const Map<String, Set<String>> _directoryAreaPinIds = {
+  static const Map<String, Set<String>> _CatalogAreaPinIds = {
     'Area 1': {'area_1', 'zone_1_nw'},
     'Area 2': {'area_2', 'zone_2_nc'},
     'Area 3': {'area_3', 'zone_3_ne'},
@@ -29,6 +29,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     'area_4': 'Area 4',
     'area_5': 'Area 5',
   };
+  static const String _allAreasFilter = 'All Areas';
   static const String _otherLocationsFilter = 'Other Locations';
 
   final PetRegistrationController _controller = PetRegistrationController();
@@ -47,7 +48,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
 
   String _neutered = 'Unknown';
   bool _locationWasAutoFilled = true;
-  String? _selectedDirectoryFilter;
+  String _selectedCatalogFilter = _allAreasFilter;
   PetModel? _selectedPet;
 
   PickedMapLocation? _pickedLocation;
@@ -282,7 +283,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
             _sectionCard(
               title: 'Profile',
               children: [
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -330,7 +331,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            SizedBox(height: 3),
+                            const SizedBox(height: 3),
                             Text(
                               _controller.selectedImageBytes != null
                                   ? 'Selected: ${_controller.selectedImageName ?? ''}'
@@ -365,7 +366,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                                 ),
                               ),
                             ),
-                            SizedBox(height: 3),
+                            const SizedBox(height: 3),
                           ],
                         ),
                       ),
@@ -453,30 +454,35 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
             _sectionCard(
               title: 'Spotted Location',
               children: [
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _pinError != null
-                          ? const Color.fromARGB(255, 113, 3, 3)
-                          : Colors.grey.shade300,
-                    ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: CampusMapPickerField(
-                    value: _pickedLocation,
-                    onChanged: _handleLocationPicked,
-                    landmarks: _landmarks,
-                    existingPins: const [],
-                    pinType: PinType.cat,
-                    pinTitle: _nameController.text.trim().isEmpty
-                        ? 'New Cat'
-                        : _nameController.text.trim(),
-                    overlayTitle: 'Pin Cat Location',
-                    errorText: _pinError,
-                  ),
+                CampusMapPickerField(
+                  value: _pickedLocation,
+                  onChanged: _handleLocationPicked,
+                  landmarks: _landmarks,
+                  existingPins: const [],
+                  pinType: PinType.cat,
+                  pinTitle: _nameController.text.trim().isEmpty
+                      ? 'New Cat'
+                      : _nameController.text.trim(),
+                  overlayTitle: 'Pin Cat Location',
                 ),
+                if (_pinError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _pinError!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: const Color.fromARGB(255, 113, 3, 3),
+                        ),
+                  ),
+                ],
+                if (_pinError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _pinError!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: const Color.fromARGB(255, 113, 3, 3),
+                        ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 _fieldLabel('Location / Specific Spot *'),
                 TextFormField(
@@ -555,7 +561,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
       ),
     );
   }
-  
+
   Widget _buildPetCard(PetModel pet) {
     final zoneLabel = pet.zoneId != null
         ? (MapPinModel.zones[pet.zoneId] ??
@@ -564,7 +570,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
         : null;
 
     return Card(
-      color: Colors.grey.shade100,
+      color: Colors.white,
       elevation: 0,
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       shape: RoundedRectangleBorder(
@@ -610,9 +616,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              ),  
+              ),
               const Divider(color: Colors.black12, height: 22),
-              const SizedBox(width: 8),
               _labeledInfo('Description', pet.description),
               _labeledInfo('Location', pet.location),
               if (pet.hasPin)
@@ -639,37 +644,41 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     return MapPinModel.detectZone(pet.mapX!, pet.mapY!).$1;
   }
 
-  List<PetModel> _filterDirectoryPets(List<PetModel> pets) {
-    final selectedFilter = _selectedDirectoryFilter;
-    if (selectedFilter == null) return pets;
+  List<PetModel> _filterCatalogPets(List<PetModel> pets) {
+    if (_selectedCatalogFilter == _allAreasFilter) return pets;
 
     return pets.where((pet) {
       final zoneId = _zoneIdForPet(pet);
-      if (selectedFilter == _otherLocationsFilter) {
+      if (_selectedCatalogFilter == _otherLocationsFilter) {
         return zoneId == null ||
-            !_directoryAreaPinIds.values
+            !_CatalogAreaPinIds.values
                 .any((areaIds) => areaIds.contains(zoneId));
       }
-      return _directoryAreaPinIds[selectedFilter]?.contains(zoneId) ?? false;
+      return _CatalogAreaPinIds[_selectedCatalogFilter]?.contains(zoneId) ??
+          false;
     }).toList();
   }
 
-  Widget _buildDirectoryLocationFilters() {
-    final filters = [..._directoryAreaPinIds.keys, _otherLocationsFilter];
+  Widget _buildCatalogLocationFilters() {
+    final filters = [
+      _allAreasFilter,
+      ..._CatalogAreaPinIds.keys,
+      _otherLocationsFilter,
+    ];
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       child: Row(
         children: filters.map((filter) {
-          final isSelected = _selectedDirectoryFilter == filter;
+          final isSelected = _selectedCatalogFilter == filter;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
               label: Text(filter),
               selected: isSelected,
               showCheckmark: false,
-              backgroundColor: Colors.white,
+              backgroundColor: Colors.grey.shade50,
               selectedColor: const Color(0xFFFEC00F),
               side: const BorderSide(color: Colors.black),
               labelStyle: GoogleFonts.inter(
@@ -678,9 +687,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                 fontWeight: FontWeight.w600,
               ),
               onSelected: (_) {
-                setState(() {
-                  _selectedDirectoryFilter = isSelected ? null : filter;
-                });
+                setState(() => _selectedCatalogFilter = filter);
               },
             ),
           );
@@ -689,10 +696,11 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     );
   }
 
-  Widget _buildDirectoryTab() {
+  Widget _buildCatalogTab() {
     if (_selectedPet != null) {
       return PetDetailView(
         pet: _selectedPet!,
+        petsStream: _petsStream,
         onBack: () => setState(() => _selectedPet = null),
       );
     }
@@ -707,18 +715,18 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
           return const Center(child: CircularProgressIndicator());
         }
         final pets = snapshot.data!;
-        final filteredPets = _filterDirectoryPets(pets);
+        final filteredPets = _filterCatalogPets(pets);
         return Column(
           children: [
             if (_controller.isLoading) const LinearProgressIndicator(),
-            _buildDirectoryLocationFilters(),
+            _buildCatalogLocationFilters(),
             Expanded(
               child: pets.isEmpty
                   ? const Center(child: Text('No cats registered yet.'))
                   : filteredPets.isEmpty
                       ? Center(
                           child: Text(
-                            'No cats found in $_selectedDirectoryFilter.',
+                            'No cats found in $_selectedCatalogFilter.',
                           ),
                         )
                       : ListView.builder(
@@ -741,10 +749,11 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
       child: Scaffold(
         backgroundColor: Colors.grey.shade200,
         appBar: AppBar(
-          backgroundColor: Color(0xFF111111),
+          backgroundColor: const Color(0xFF111111),
           foregroundColor: Colors.white,
-          title: Text("Campus Pet Registration",
-            style: GoogleFonts.inter( fontSize: 20, fontWeight: FontWeight.bold)
+          title: Text(
+            "Campus Pet Registration",
+            style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(kToolbarHeight),
@@ -778,7 +787,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
           builder: (context, _) => TabBarView(
             children: [
               _buildRegisterTab(),
-              _buildDirectoryTab(),
+              _buildCatalogTab(),
             ],
           ),
         ),
