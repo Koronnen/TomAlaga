@@ -10,11 +10,13 @@ import '../models/user_model.dart';
 class UserProfile extends StatefulWidget {
   final AuthController controller;
   final CareIndexController? careController;
+  final VoidCallback? onOpenAdminConsole;
 
   const UserProfile({
     super.key,
     required this.controller,
     this.careController,
+    this.onOpenAdminConsole,
   });
 
   @override
@@ -476,7 +478,7 @@ class _UserProfileState extends State<UserProfile> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          _button('+${log.points} pts'),
+                          _button('${log.points} pts'),
                         ],
                       ),
                     );
@@ -556,6 +558,28 @@ class _UserProfileState extends State<UserProfile> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _buildProfileContainer(user),
+                      if ((user.role == 'coordinator' ||
+                              user.role == 'admin') &&
+                          !user.isSuspended &&
+                          widget.onOpenAdminConsole != null) ...[
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: widget.onOpenAdminConsole,
+                            icon: const Icon(
+                              Icons.admin_panel_settings_outlined,
+                            ),
+                            label: const Text('Admin console'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFFEC00F),
+                              foregroundColor: Colors.black,
+                              side: const BorderSide(color: Colors.black),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       _buildProgression(uid),
                       const SizedBox(height: 20),

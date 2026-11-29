@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../controllers/shift_controller.dart';
 import '../../models/shift_model.dart';
 import '../../models/user_model.dart';
@@ -24,14 +25,31 @@ class CinemaSeatCalendarView extends StatefulWidget {
 class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
   String? _selectedSeriesId;
   final Set<String> _stagedShiftIds = {};
+  static const Color _surface = Color(0xFFFAF8F2);
 
   static const List<String> _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   static const List<String> _weekdays = [
-    'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat',
+    'Sun',
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
   ];
 
   String _formatTime(DateTime dt) {
@@ -109,8 +127,10 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
               Row(
                 children: [
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: shift.isHealthcare
                           ? const Color(0xFF0D9488).withValues(alpha: 0.12)
@@ -168,8 +188,10 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                 const SizedBox(height: 8),
                 Text(
                   'Stations: ${shift.bowlLocations.join(' • ')}',
-                  style:
-                      const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
               const SizedBox(height: 14),
@@ -218,12 +240,12 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                   child: FilledButton.icon(
                     onPressed: () async {
                       Navigator.pop(sheetContext);
-                      final questId =
-                          await widget.shiftController.checkInAndSpawnQuest(
-                        shiftId: shift.shiftId,
-                        uid: user.uid,
-                        email: user.email,
-                      );
+                      final questId = await widget.shiftController
+                          .checkInAndSpawnQuest(
+                            shiftId: shift.shiftId,
+                            uid: user.uid,
+                            email: user.email,
+                          );
                       if (questId != null) {
                         widget.onCheckedInAndSpawned(questId);
                       } else if (mounted) {
@@ -247,7 +269,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                     ),
                     icon: const Icon(Icons.login_rounded),
                     label: const Text(
-                      'Check In & Start Run (+25 pts)',
+                      'Check In & Start Run (25 pts)',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -305,13 +327,16 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
   @override
   Widget build(BuildContext context) {
     if (widget.shifts.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Text(
-            'No scheduled shift calendars available right now.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF64748B)),
+      return const ColoredBox(
+        color: _surface,
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: Text(
+              'No scheduled shift calendars available right now.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFF64748B)),
+            ),
           ),
         ),
       );
@@ -324,8 +349,9 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
     }
 
     final seriesKeys = grouped.keys.toList();
-    final activeSeriesId =
-        seriesKeys.contains(_selectedSeriesId) ? _selectedSeriesId! : seriesKeys.first;
+    final activeSeriesId = seriesKeys.contains(_selectedSeriesId)
+        ? _selectedSeriesId!
+        : seriesKeys.first;
     final seriesShifts = grouped[activeSeriesId]!
       ..sort((a, b) => a.startTime.compareTo(b.startTime));
 
@@ -335,308 +361,334 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
     final leadingBlanks = sample.startTime.weekday % 7;
     final totalCells = leadingBlanks + seriesShifts.length;
 
-    return Stack(
-      children: [
-        ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
-          children: [
-            if (seriesKeys.length > 1) ...[
-              SizedBox(
-                height: 38,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: seriesKeys.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, idx) {
-                    final key = seriesKeys[idx];
-                    final firstItem = grouped[key]!.first;
-                    final isSelected = key == activeSeriesId;
-                    return ChoiceChip(
-                      label: Text(firstItem.seriesTitle),
-                      selected: isSelected,
-                      onSelected: (_) {
-                        setState(() {
-                          _selectedSeriesId = key;
-                          _stagedShiftIds.clear();
-                        });
-                      },
-                      selectedColor: const Color(0xFF18181B),
-                      labelStyle: TextStyle(
-                        color: isSelected
-                            ? const Color(0xFFF59E0B)
-                            : const Color(0xFF334155),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    );
-                  },
+    return ColoredBox(
+      color: _surface,
+      child: Stack(
+        children: [
+          ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+            children: [
+              if (seriesKeys.length > 1) ...[
+                SizedBox(
+                  height: 38,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: seriesKeys.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, idx) {
+                      final key = seriesKeys[idx];
+                      final firstItem = grouped[key]!.first;
+                      final isSelected = key == activeSeriesId;
+                      return ChoiceChip(
+                        label: Text(firstItem.seriesTitle),
+                        selected: isSelected,
+                        onSelected: (_) {
+                          setState(() {
+                            _selectedSeriesId = key;
+                            _stagedShiftIds.clear();
+                          });
+                        },
+                        selectedColor: const Color(0xFF18181B),
+                        labelStyle: TextStyle(
+                          color: isSelected
+                              ? const Color(0xFFF59E0B)
+                              : const Color(0xFF334155),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-            ],
+                const SizedBox(height: 12),
+              ],
 
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          sample.seriesTitle,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: sample.zoneRestricted
-                              ? const Color(0xFFFEF3C7)
-                              : const Color(0xFFCCFBF1),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          sample.zoneRestricted ? sample.zoneName : 'ALL ZONES',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: sample.zoneRestricted
-                                ? const Color(0xFFB45309)
-                                : const Color(0xFF0F766E),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${_formatTime(sample.startTime)} – ${_formatTime(sample.endTime)} • Tap green seats to multi-select',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  // legend
-                  const Wrap(
-                    spacing: 12,
-                    runSpacing: 6,
-                    children: [
-                      _SeatLegend(color: Color(0xFFDCFCE7), border: Color(0xFF22C55E), label: 'Open'),
-                      _SeatLegend(color: Color(0xFFFEF3C7), border: Color(0xFFF59E0B), label: 'Selected'),
-                      _SeatLegend(color: Color(0xFFDBEAFE), border: Color(0xFF2563EB), label: 'Booked (You)'),
-                      _SeatLegend(color: Color(0xFFF1F5F9), border: Color(0xFFCBD5E1), label: 'Full'),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // header row for weekdays
-            Row(
-              children: _weekdays
-                  .map(
-                    (day) => Expanded(
-                      child: Center(
-                        child: Text(
-                          day,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-            const SizedBox(height: 6),
-
-            // cinema seat grid
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: totalCells,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-                childAspectRatio: 0.78,
-              ),
-              itemBuilder: (context, index) {
-                if (index < leadingBlanks) {
-                  return const SizedBox.shrink();
-                }
-
-                final shift = seriesShifts[index - leadingBlanks];
-                final isMine = shift.hasUser(widget.currentUser.uid);
-                final isStaged = _stagedShiftIds.contains(shift.shiftId);
-                final isFull = shift.isFull;
-
-                Color bg = const Color(0xFFDCFCE7);
-                Color border = const Color(0xFF22C55E);
-                Color textColor = const Color(0xFF14532D);
-
-                if (isMine) {
-                  bg = const Color(0xFFDBEAFE);
-                  border = const Color(0xFF2563EB);
-                  textColor = const Color(0xFF1E3A8A);
-                } else if (isStaged) {
-                  bg = const Color(0xFFFEF3C7);
-                  border = const Color(0xFFF59E0B);
-                  textColor = const Color(0xFF78350F);
-                } else if (isFull) {
-                  bg = const Color(0xFFF1F5F9);
-                  border = const Color(0xFFCBD5E1);
-                  textColor = const Color(0xFF94A3B8);
-                }
-
-                return InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () {
-                    if (isMine || isFull || !widget.currentUser.canParticipate) {
-                      _openShiftDetailSheet(shift);
-                      return;
-                    }
-                    setState(() {
-                      if (isStaged) {
-                        _stagedShiftIds.remove(shift.shiftId);
-                      } else {
-                        _stagedShiftIds.add(shift.shiftId);
-                      }
-                    });
-                  },
-                  onLongPress: () => _openShiftDetailSheet(shift),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: bg,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: border,
-                        width: isStaged || isMine ? 1.8 : 1,
-                      ),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          _months[shift.startTime.month - 1],
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w600,
-                            color: textColor.withValues(alpha: 0.8),
+                        Expanded(
+                          child: Text(
+                            sample.seriesTitle,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                            ),
                           ),
                         ),
-                        Text(
-                          '${shift.startTime.day}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: textColor,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          isMine
-                              ? 'YOU'
-                              : '${shift.spotsFilled}/${shift.capacity}',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: textColor,
+                          decoration: BoxDecoration(
+                            color: sample.zoneRestricted
+                                ? const Color(0xFFFEF3C7)
+                                : const Color(0xFFCCFBF1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            sample.zoneRestricted
+                                ? sample.zoneName
+                                : 'ALL ZONES',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: sample.zoneRestricted
+                                  ? const Color(0xFFB45309)
+                                  : const Color(0xFF0F766E),
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${_formatTime(sample.startTime)} – ${_formatTime(sample.endTime)} • Tap green seats to multi-select',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    // legend
+                    const Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      children: [
+                        _SeatLegend(
+                          color: Color(0xFFDCFCE7),
+                          border: Color(0xFF22C55E),
+                          label: 'Open',
+                        ),
+                        _SeatLegend(
+                          color: Color(0xFFFEF3C7),
+                          border: Color(0xFFF59E0B),
+                          label: 'Selected',
+                        ),
+                        _SeatLegend(
+                          color: Color(0xFFDBEAFE),
+                          border: Color(0xFF2563EB),
+                          label: 'Booked (You)',
+                        ),
+                        _SeatLegend(
+                          color: Color(0xFFF1F5F9),
+                          border: Color(0xFFCBD5E1),
+                          label: 'Full',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
 
-        // multi select
-        if (_stagedShiftIds.isNotEmpty)
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: Material(
-              elevation: 6,
-              borderRadius: BorderRadius.circular(16),
-              color: const Color(0xFF18181B),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${_stagedShiftIds.length} shift date${_stagedShiftIds.length == 1 ? '' : 's'} selected',
+              // header row for weekdays
+              Row(
+                children: _weekdays
+                    .map(
+                      (day) => Expanded(
+                        child: Center(
+                          child: Text(
+                            day,
                             style: const TextStyle(
-                              color: Colors.white,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                              color: Color(0xFF64748B),
                             ),
                           ),
-                          const Text(
-                            '+25 Care Index pts per completed run',
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 6),
+
+              // cinema seat grid
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: totalCells,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 7,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  childAspectRatio: 0.72,
+                ),
+                itemBuilder: (context, index) {
+                  if (index < leadingBlanks) {
+                    return const SizedBox.shrink();
+                  }
+
+                  final shift = seriesShifts[index - leadingBlanks];
+                  final isMine = shift.hasUser(widget.currentUser.uid);
+                  final isStaged = _stagedShiftIds.contains(shift.shiftId);
+                  final isFull = shift.isFull;
+
+                  Color bg = const Color(0xFFDCFCE7);
+                  Color border = const Color(0xFF22C55E);
+                  Color textColor = const Color(0xFF14532D);
+
+                  if (isMine) {
+                    bg = const Color(0xFFDBEAFE);
+                    border = const Color(0xFF2563EB);
+                    textColor = const Color(0xFF1E3A8A);
+                  } else if (isStaged) {
+                    bg = const Color(0xFFFEF3C7);
+                    border = const Color(0xFFF59E0B);
+                    textColor = const Color(0xFF78350F);
+                  } else if (isFull) {
+                    bg = const Color(0xFFF1F5F9);
+                    border = const Color(0xFFCBD5E1);
+                    textColor = const Color(0xFF94A3B8);
+                  }
+
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () {
+                      if (isMine ||
+                          isFull ||
+                          !widget.currentUser.canParticipate) {
+                        _openShiftDetailSheet(shift);
+                        return;
+                      }
+                      setState(() {
+                        if (isStaged) {
+                          _stagedShiftIds.remove(shift.shiftId);
+                        } else {
+                          _stagedShiftIds.add(shift.shiftId);
+                        }
+                      });
+                    },
+                    onLongPress: () => _openShiftDetailSheet(shift),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: border,
+                          width: isStaged || isMine ? 1.8 : 1,
+                        ),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _months[shift.startTime.month - 1],
                             style: TextStyle(
-                              color: Color(0xFFA1A1AA),
-                              fontSize: 11,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                              color: textColor.withValues(alpha: 0.8),
+                            ),
+                          ),
+                          Text(
+                            '${shift.startTime.day}',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: textColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isMine
+                                ? 'YOU'
+                                : '${shift.spotsFilled}/${shift.capacity}',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => setState(() => _stagedShiftIds.clear()),
-                      child: const Text(
-                        'Clear',
-                        style: TextStyle(color: Color(0xFFA1A1AA)),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    FilledButton(
-                      onPressed: _confirmStagedReservations,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFF59E0B),
-                        foregroundColor: const Color(0xFF18181B),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                  );
+                },
+              ),
+            ],
+          ),
+
+          // multi select
+          if (_stagedShiftIds.isNotEmpty)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: Material(
+                elevation: 6,
+                borderRadius: BorderRadius.circular(16),
+                color: const Color(0xFF18181B),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${_stagedShiftIds.length} shift date${_stagedShiftIds.length == 1 ? '' : 's'} selected',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const Text(
+                              '25 Care Index pts per completed run',
+                              style: TextStyle(
+                                color: Color(0xFFA1A1AA),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Text(
-                        'Confirm (${_stagedShiftIds.length})',
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _stagedShiftIds.clear()),
+                        child: const Text(
+                          'Clear',
+                          style: TextStyle(color: Color(0xFFA1A1AA)),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      FilledButton(
+                        onPressed: _confirmStagedReservations,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFF59E0B),
+                          foregroundColor: const Color(0xFF18181B),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: Text(
+                          'Confirm (${_stagedShiftIds.length})',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
