@@ -476,7 +476,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                 crossAxisCount: 7,
                 mainAxisSpacing: 6,
                 crossAxisSpacing: 6,
-                childAspectRatio: 0.78,
+                childAspectRatio: 0.72,
               ),
               itemBuilder: (context, index) {
                 if (index < leadingBlanks) {

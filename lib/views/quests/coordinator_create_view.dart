@@ -374,14 +374,14 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Coordinator Dispatch',
+                'Quest Creation',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 12),
               SegmentedButton<int>(
                 segments: const [
                   ButtonSegment(value: 0, label: Text('Single Quest')),
-                  ButtonSegment(value: 1, label: Text('Cinema Seat Schedule')),
+                  ButtonSegment(value: 1, label: Text('Shift Schedule')),
                 ],
                 selected: {_mode},
                 onSelectionChanged: (s) => setState(() => _mode = s.first),
@@ -547,7 +547,7 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
                           .map(
                             (n) => DropdownMenuItem(
                               value: n,
-                              child: Text('$n seat${n == 1 ? '' : 's'}'),
+                              child: Text('$n${n == 1 ? ' volunteer' : ' volunteers'}'),
                             ),
                           )
                           .toList(),
