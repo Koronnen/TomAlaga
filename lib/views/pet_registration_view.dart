@@ -15,6 +15,10 @@ class PetRegistrationView extends StatefulWidget {
 }
 
 class _PetRegistrationViewState extends State<PetRegistrationView> {
+  static const Color _yellow = Color(0xFFFEC00F);
+  static const Color _black = Color(0xFF111111);
+  static const Color _surface = Color(0xFFFAF8F2);
+
   static const Map<String, Set<String>> _CatalogAreaPinIds = {
     'Area 1': {'area_1', 'zone_1_nw'},
     'Area 2': {'area_2', 'zone_2_nc'},
@@ -229,14 +233,14 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     );
   }
 
-  ButtonStyle _buttonStyle({Color backgroundColor = const Color(0xFF111111)}) {
+  ButtonStyle _buttonStyle({Color backgroundColor = _black}) {
     return ElevatedButton.styleFrom(
       backgroundColor: backgroundColor,
       foregroundColor: Colors.white,
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0xFF111111)),
+        side: const BorderSide(color: _black),
       ),
     );
   }
@@ -353,7 +357,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                               icon: const Icon(
                                 Icons.add_a_photo_outlined,
                                 size: 18,
-                                color: Color(0xFFFEC00F),
+                                color: _yellow,
                               ),
                               label: Text(
                                 _controller.selectedImageBytes == null
@@ -524,7 +528,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                     const SizedBox(height: 16),
                     const CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Color(0xFFFEC00F),
+                      color: _yellow,
                     ),
                   ],
                   if (_controller.errorMessage != null) ...[
@@ -679,7 +683,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
               selected: isSelected,
               showCheckmark: false,
               backgroundColor: Colors.grey.shade50,
-              selectedColor: const Color(0xFFFEC00F),
+              selectedColor: _yellow,
               side: const BorderSide(color: Colors.black),
               labelStyle: GoogleFonts.inter(
                 color: Colors.black,
@@ -747,22 +751,30 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: Colors.grey.shade200,
+        backgroundColor: _surface,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF111111),
+          backgroundColor: _black,
           foregroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
           title: Text(
-            "Campus Pet Registration",
-            style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold),
+            'Campus Pet Registration',
+            style: GoogleFonts.inter(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
           ),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(kToolbarHeight),
-            child: Material(
+        ),
+        body: Column(
+          children: [
+            Material(
               color: Colors.white,
               child: TabBar(
-                indicatorColor: const Color(0xFFFEC00F),
+                indicatorColor: _yellow,
                 indicatorWeight: 3,
-                dividerColor: Colors.transparent,
+                dividerColor: const Color(0xFFE2E8F0), // grey line behind the indicator
+                dividerHeight: 1,
                 overlayColor: const WidgetStatePropertyAll(Colors.transparent),
                 labelColor: Colors.black,
                 unselectedLabelColor: Colors.black54,
@@ -780,16 +792,18 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                 ],
               ),
             ),
-          ),
-        ),
-        body: ListenableBuilder(
-          listenable: _controller,
-          builder: (context, _) => TabBarView(
-            children: [
-              _buildRegisterTab(),
-              _buildCatalogTab(),
-            ],
-          ),
+            Expanded(
+              child: ListenableBuilder(
+                listenable: _controller,
+                builder: (context, _) => TabBarView(
+                  children: [
+                    _buildRegisterTab(),
+                    _buildCatalogTab(),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

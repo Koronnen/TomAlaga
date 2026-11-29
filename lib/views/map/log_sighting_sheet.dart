@@ -27,6 +27,8 @@ class LogSightingSheet extends StatefulWidget {
 }
 
 class _LogSightingSheetState extends State<LogSightingSheet> {
+  static const Color _errorRed = Color.fromARGB(255, 113, 3, 3);
+
   final _notesController = TextEditingController();
   final _picker = ImagePicker();
 
@@ -54,6 +56,88 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
   void dispose() {
     _notesController.dispose();
     super.dispose();
+  }
+
+  InputDecoration _inputDecoration({required String label, String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      labelStyle: GoogleFonts.inter(
+        color: Colors.black87,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+      ),
+      hintStyle: GoogleFonts.inter(color: Colors.black54, fontSize: 10),
+      filled: true,
+      fillColor: Colors.grey.shade50,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.black87),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade200),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _errorRed),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _errorRed),
+      ),
+      counterStyle: GoogleFonts.inter(color: Colors.black54, fontSize: 11),
+    );
+  }
+
+  InputDecorationTheme _dropdownDecorationTheme() {
+    return InputDecorationTheme(
+      labelStyle: GoogleFonts.inter(
+        color: Colors.black87,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+      ),
+      hintStyle: GoogleFonts.inter(color: Colors.black54, fontSize: 10),
+      errorStyle: GoogleFonts.inter(color: _errorRed, fontSize: 12),
+      filled: true,
+      fillColor: Colors.grey.shade50,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.black87),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade200),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _errorRed),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _errorRed),
+      ),
+    );
+  }
+
+  Widget _fieldLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: GoogleFonts.inter(fontSize: 14, color: Colors.black),
+      ),
+    );
   }
 
   /// The cat's last known pin, so the user can confirm or adjust it.
@@ -193,10 +277,18 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Log Sighting', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 16),
+            Text(
+              'Log Sighting',
+              style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.black,
+              ),
+            ),
+            const Divider(color: Colors.black26, height: 24),
 
             // 1) Select cat
+            _fieldLabel('Cat *'),
             LayoutBuilder(
               builder: (context, constraints) => DropdownMenu<String>(
                 width: constraints.maxWidth,
@@ -205,26 +297,42 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
                 enableFilter: true,
                 requestFocusOnTap: true,
                 initialSelection: _petId,
-                label: const Text('Cat'),
+                label: const Text('Select a cat'),
                 errorText: _petError,
+                textStyle: GoogleFonts.inter(
+                  color: Colors.black,
+                  fontSize: 14,
+                ),
+                inputDecorationTheme: _dropdownDecorationTheme(),
+                menuStyle: MenuStyle(
+                  backgroundColor: const WidgetStatePropertyAll(Colors.white),
+                  shape: WidgetStatePropertyAll(
+                    RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: Colors.grey.shade300),
+                    ),
+                  ),
+                ),
                 dropdownMenuEntries: pets
                     .map(
                       (p) => DropdownMenuEntry<String>(
                         value: p.id!,
                         label: p.name,
                         leadingIcon: _petThumb(p.imageUrl),
+                        style: MenuItemButton.styleFrom(
+                          foregroundColor: Colors.black,
+                          textStyle: GoogleFonts.inter(fontSize: 14),
+                        ),
                       ),
                     )
                     .toList(),
                 onSelected: _selectPet,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
 
             // 2) Pin location
-            Text('Where did you see them?',
-                style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
+            _fieldLabel('Where did you see them? *'),
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 320),
@@ -246,9 +354,10 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
 
             // 3) Notes and optional photo
+            _fieldLabel('Notes / Condition'),
             TextField(
               controller: _notesController,
               enabled: !_submitting,
@@ -256,10 +365,10 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
               maxLines: 4,
               maxLength: 500,
               keyboardType: TextInputType.multiline,
-              decoration: const InputDecoration(
-                labelText: 'Notes / Condition',
-                hintText: 'e.g. Sleeping near the fountain, looks healthy',
-                border: OutlineInputBorder(),
+              style: GoogleFonts.inter(fontSize: 14, color: Colors.black),
+              decoration: _inputDecoration(
+                label: 'Enter notes or condition',
+                hint: 'e.g. Sleeping near the fountain, looks healthy',
               ),
             ),
             const SizedBox(height: 8),
@@ -272,7 +381,13 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
                       ? null
                       : () => _pickPhoto(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library),
-                  label: const Text('Choose Photo'),
+                  label: Text(
+                    'Choose Photo',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
                 if (!kIsWeb)
                   OutlinedButton.icon(
@@ -280,7 +395,13 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
                         ? null
                         : () => _pickPhoto(ImageSource.camera),
                     icon: const Icon(Icons.photo_camera),
-                    label: const Text('Take Photo'),
+                    label: Text(
+                      'Take Photo',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 if (_photoBytes != null)
                   TextButton(
@@ -290,7 +411,13 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
                               _photoBytes = null;
                               _photoName = null;
                             }),
-                    child: const Text('Remove Photo'),
+                    child: Text(
+                      'Remove Photo',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -298,14 +425,17 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
               const SizedBox(height: 8),
               Center(
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(12),
                   child: Image.memory(_photoBytes!, height: 120),
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 'The cat\'s profile/map photo will be updated to this photo.',
-                style: Theme.of(context).textTheme.bodySmall,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: Colors.black54,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -314,7 +444,10 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
               const SizedBox(height: 12),
               Text(
                 _submitError!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: GoogleFonts.inter(
+                  color: Colors.red.shade800,
+                  fontSize: 13,
+                ),
               ),
             ],
             const SizedBox(height: 16),
