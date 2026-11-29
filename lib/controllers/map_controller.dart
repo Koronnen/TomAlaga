@@ -10,10 +10,20 @@ import '../models/care_index_log_model.dart';
 import '../models/map_pin_model.dart';
 import '../models/pet_model.dart';
 import '../models/sighting_model.dart';
+import '../models/user_model.dart';
 import 'care_index_controller.dart';
 import '../utils/campus_map_landmark_constants.dart';
 
 enum MapLayerFilter { all, bowls, cats }
+
+/// Thrown when the signed-in user is not allowed to perform a map action.
+class MapPermissionException implements Exception {
+  final String message;
+  const MapPermissionException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 /// Outcome of [MapController.logPetSighting] (the sighting itself always
 /// succeeded if this is returned; otherwise an exception is thrown).
@@ -53,6 +63,13 @@ class MapController extends ChangeNotifier {
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _petsSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _bowlsSub;
+  StreamSubscription<AppUser?>? _userSub;
+
+  /// Live profile of the signed-in user (drives role-based UI).
+  AppUser? currentUser;
+
+  /// Only admins and coordinators may delete bowl pins.
+  bool get canDeleteBowlPin => currentUser?.isAdminOrCoordinator ?? false;
 
   final Map<String, PetModel> _verifiedPetsById = {};
   List<MapPinModel> _petPins = [];
@@ -95,6 +112,21 @@ class MapController extends ChangeNotifier {
   void startListening() {
     _petsSub?.cancel();
     _bowlsSub?.cancel();
+    _userSub?.cancel();
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      _userSub = _careIndexController.streamUser(uid).listen(
+        (user) {
+          currentUser = user;
+          notifyListeners();
+        },
+        onError: (_) {
+          currentUser = null;
+          notifyListeners();
+        },
+      );
+    }
 
     _petsSub = _firestore
         .collection('pets')
@@ -107,6 +139,9 @@ class MapController extends ChangeNotifier {
 
             for (final doc in snapshot.docs) {
               final pet = PetModel.fromMap(doc.data(), id: doc.id);
+              // Inactive pets stay in the directory but are not shown on the
+              // map or offered for sightings / health-check prompts.
+              if (pet.isInactive) continue;
               _verifiedPetsById[doc.id] = pet;
 
               if (pet.mapX == null || pet.mapY == null) continue;
@@ -397,6 +432,62 @@ class MapController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Deletes a bowl pin (and its stored photo, if it has one).
+  ///
+  /// Only an admin or a coordinator may do this. The role is re-read from
+  /// Firestore (not from the cached [currentUser]) before deleting, and
+  /// firestore.rules enforces the same restriction on the backend.
+  /// Throws [MapPermissionException] / [StateError] / [FirebaseException].
+  Future<void> deleteBowlPin(String pinId) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      throw const MapPermissionException(
+        'You must be signed in to delete a bowl pin.',
+      );
+    }
+
+    final userDoc = await _firestore.collection('users').doc(uid).get();
+    final userData = userDoc.data();
+    final actor = (userDoc.exists && userData != null)
+        ? AppUser.fromMap({...userData, 'uid': userDoc.id})
+        : null;
+    if (actor == null || !actor.isAdminOrCoordinator) {
+      throw const MapPermissionException(
+        'Only admins and coordinators can delete bowl pins.',
+      );
+    }
+
+    final ref = _firestore.collection('map_pins').doc(pinId);
+    final snapshot = await ref.get();
+    final data = snapshot.data();
+    if (!snapshot.exists || data == null) {
+      throw StateError('This bowl pin no longer exists.');
+    }
+    if (data['type'] != PinType.bowl.name) {
+      throw StateError('Only bowl pins can be deleted here.');
+    }
+
+    await ref.delete();
+
+    // Best effort: the pin is already gone, so a storage failure is ignored.
+    await _removeBowlImage(data);
+  }
+
+  Future<void> _removeBowlImage(Map<String, dynamic> data) async {
+    final url = (data['imageUrl'] ?? data['photoUrl'] ?? '').toString();
+    if (url.isEmpty) return;
+    const marker = '/$_photoBucket/';
+    final index = url.indexOf(marker);
+    if (index < 0) return;
+    final path = Uri.decodeComponent(
+      url.substring(index + marker.length).split('?').first,
+    );
+    if (path.isEmpty) return;
+    try {
+      await _supabase.storage.from(_photoBucket).remove([path]);
+    } catch (_) {}
+  }
+
   void setLayerFilter(MapLayerFilter filter) {
     layerFilter = filter;
     notifyListeners();
@@ -448,6 +539,7 @@ class MapController extends ChangeNotifier {
   void dispose() {
     _petsSub?.cancel();
     _bowlsSub?.cancel();
+    _userSub?.cancel();
     super.dispose();
   }
 }

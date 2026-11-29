@@ -5,6 +5,8 @@ import '../controllers/pet_detail_controller.dart';
 import '../controllers/pet_registration_controller.dart';
 import '../models/map_pin_model.dart';
 import '../models/pet_model.dart';
+import '../models/user_model.dart';
+import 'pet_registration_view.dart';
 
 enum _PetDetailSection { reviews, gallery }
 
@@ -26,6 +28,8 @@ class PetDetailView extends StatefulWidget {
 
 class _PetDetailViewState extends State<PetDetailView> {
   static const Color _yellow = Color(0xFFFEC00F);
+  static const Color _ink = Color(0xFF18181B);
+  static const Color _border = Color(0xFFE2E8F0);
   
   static const Map<String, Set<String>> _directoryAreaPinIds = {
     'Area 1': {'area_1', 'zone_1_nw'},
@@ -52,6 +56,7 @@ class _PetDetailViewState extends State<PetDetailView> {
   final ScrollController _scrollController = ScrollController();
 
   late PetModel _activePet;
+  AppUser? _currentUser;
   Stream<QuerySnapshot>? _reviewsStream;
   Stream<QuerySnapshot>? _galleryStream;
   late final Stream<List<PetModel>> _catalogStream;
@@ -66,6 +71,7 @@ class _PetDetailViewState extends State<PetDetailView> {
     _activePet = widget.pet;
     _initPetStreams();
     _catalogStream = widget.petsStream ?? _petController.streamPets();
+    _loadCurrentUser();
   }
 
   void _initPetStreams() {
@@ -122,6 +128,60 @@ class _PetDetailViewState extends State<PetDetailView> {
     } finally {
       if (mounted) setState(() => _isPostingReview = false);
     }
+  }
+
+  Future<void> _loadCurrentUser() async {
+    try {
+      final user = await _petController.fetchCurrentUser();
+      if (!mounted) return;
+      setState(() => _currentUser = user);
+    } catch (_) {
+      // Leave the edit trigger hidden if the profile cannot be read.
+    }
+  }
+
+  /// admin / coordinator / careIndex >= 99. Mirrors canEditPet() in the rules.
+  bool get _canEditPet => _currentUser?.canManagePets ?? false;
+
+  Future<void> _openEditPet() async {
+    final updated = await Navigator.of(context).push<PetModel>(
+      MaterialPageRoute(
+        builder: (_) => PetRegistrationView(existingPet: _activePet),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    setState(() => _activePet = updated);
+    _showMessage('Pet updated.');
+  }
+
+  Widget _statusBadge(PetModel pet) {
+    final active = pet.isActive;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: active ? _ink : _border,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            active ? Icons.check_circle : Icons.pause_circle_filled,
+            size: 14,
+            color: active ? _yellow : Colors.black54,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            active ? 'Active' : 'Inactive',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: active ? _yellow : Colors.black87,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   String _mapPinText() {
@@ -213,6 +273,38 @@ class _PetDetailViewState extends State<PetDetailView> {
                   ),
           ),
           const SizedBox(height: 12),
+          Row(
+            children: [
+              _statusBadge(_activePet),
+              const Spacer(),
+              if (_canEditPet)
+                ElevatedButton.icon(
+                  onPressed: _openEditPet,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _ink,
+                    foregroundColor: _yellow,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: Text(
+                    'Edit Pet',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: _yellow,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
           _detailRow('Name', _activePet.name),
           _detailRow('Description', _activePet.description),
           _detailRow('Location', _activePet.location),
@@ -605,6 +697,10 @@ class _PetDetailViewState extends State<PetDetailView> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (pet.isInactive) ...[
+                    _statusBadge(pet),
+                    const SizedBox(width: 6),
+                  ],
                   if (isCurrentPet)
                     Container(
                       padding: const EdgeInsets.symmetric(
