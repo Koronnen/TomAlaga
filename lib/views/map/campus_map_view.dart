@@ -6,6 +6,7 @@ import '../../models/map_pin_model.dart';
 import '../../models/pet_model.dart';
 import '../../models/sighting_model.dart';
 import '../../views/auth/login_view.dart';
+import '../../models/sighting_model.dart';
 import 'campus_map_canvas.dart';
 import 'campus_map_picker.dart';
 import 'log_sighting_sheet.dart';
@@ -326,7 +327,7 @@ class _CampusMapViewState extends State<CampusMapView> {
                               width: 80,
                               height: 80,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const SizedBox(
+                              errorBuilder: (_, _, _) => const SizedBox(
                                 width: 80,
                                 height: 80,
                                 child: Icon(Icons.pets, size: 36),

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -287,7 +285,7 @@ class _EditCampaignSheetState extends State<_EditCampaignSheet> {
   late Set<String> _selectedPetIds;
   late bool _useDefaultAccounts;
   late List<PaymentPlatformAccount> _customAccounts;
-  File? _fillerFile;
+  XFile? _fillerFile;
   bool _saving = false;
 
   @override
@@ -430,7 +428,7 @@ class _EditCampaignSheetState extends State<_EditCampaignSheet> {
                     source: ImageSource.gallery,
                   );
                   if (picked != null) {
-                    setState(() => _fillerFile = File(picked.path));
+                    setState(() => _fillerFile = picked);
                   }
                 },
                 icon: const Icon(Icons.image_outlined),
@@ -478,7 +476,7 @@ class _OrgSetAccountsSheetState extends State<_OrgSetAccountsSheet> {
   final _platformCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _numberCtrl = TextEditingController();
-  File? _qrFile;
+  XFile? _qrFile;
   bool _saving = false;
 
   @override
@@ -489,27 +487,54 @@ class _OrgSetAccountsSheetState extends State<_OrgSetAccountsSheet> {
     super.dispose();
   }
 
+  void _showMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red.shade700 : null,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   Future<void> _addAccount() async {
-    if (_platformCtrl.text.trim().isEmpty || _numberCtrl.text.trim().isEmpty) {
+    final platformName = _platformCtrl.text.trim();
+    final accountNumber = _numberCtrl.text.trim();
+    if (platformName.isEmpty || accountNumber.isEmpty) {
+      _showMessage(
+        'Enter both the platform name and account/mobile number.',
+        isError: true,
+      );
       return;
     }
 
     setState(() => _saving = true);
-    final ok = await widget.controller.saveDefaultAccount(
-      actor: widget.actor,
-      platformName: _platformCtrl.text,
-      accountName: _nameCtrl.text,
-      accountNumber: _numberCtrl.text,
-      newQrFile: _qrFile,
-    );
-    if (!mounted) return;
-    setState(() => _saving = false);
+    late final bool ok;
+    try {
+      ok = await widget.controller.saveDefaultAccount(
+        actor: widget.actor,
+        platformName: platformName,
+        accountName: _nameCtrl.text.trim(),
+        accountNumber: accountNumber,
+        newQrFile: _qrFile,
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
 
+    if (!mounted) return;
     if (ok) {
       _platformCtrl.clear();
       _nameCtrl.clear();
       _numberCtrl.clear();
       setState(() => _qrFile = null);
+      _showMessage('Payment account saved.');
+    } else {
+      _showMessage(
+        widget.controller.errorMessage ?? 'Unable to save payment account.',
+        isError: true,
+      );
     }
   }
 
@@ -599,7 +624,7 @@ class _OrgSetAccountsSheetState extends State<_OrgSetAccountsSheet> {
                       source: ImageSource.gallery,
                     );
                     if (picked != null) {
-                      setState(() => _qrFile = File(picked.path));
+                      setState(() => _qrFile = picked);
                     }
                   },
                   icon: const Icon(Icons.qr_code),

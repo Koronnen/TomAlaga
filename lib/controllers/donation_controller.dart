@@ -1,7 +1,6 @@
-import 'dart:io';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/admin_user_model.dart';
@@ -83,19 +82,46 @@ class DonationController extends ChangeNotifier {
   // ===========================================================================
 
   Future<String> uploadDonationImage({
-    required File file,
-    required String
-    folder, // 'donation_receipts' | 'donation_qrs' | 'campaign_covers'
+    required XFile file,
+    required String folder,
   }) async {
-    final ext = file.path.split('.').last.toLowerCase();
+    final ext = _extensionOf(file.name);
     final path =
         '$folder/${DateTime.now().millisecondsSinceEpoch}_${file.hashCode}.$ext';
 
     await _supabase.storage
         .from(storageBucket)
-        .upload(path, file, fileOptions: const FileOptions(upsert: true));
+        .uploadBinary(
+          path,
+          await file.readAsBytes(),
+          fileOptions: FileOptions(
+            contentType: _contentTypeFor(ext),
+            upsert: true,
+          ),
+        );
 
     return _supabase.storage.from(storageBucket).getPublicUrl(path);
+  }
+
+  String _extensionOf(String filename) {
+    if (!filename.contains('.')) return 'jpg';
+    final extension = filename.split('.').last.toLowerCase();
+    return extension.isEmpty ? 'jpg' : extension;
+  }
+
+  String _contentTypeFor(String extension) {
+    switch (extension) {
+      case 'png':
+        return 'image/png';
+      case 'gif':
+        return 'image/gif';
+      case 'webp':
+        return 'image/webp';
+      case 'heic':
+        return 'image/heic';
+      default:
+        return 'image/jpeg';
+    }
   }
 
   // ===========================================================================
@@ -110,7 +136,7 @@ class DonationController extends ChangeNotifier {
     required PaymentPlatformAccount selectedPlatform,
     required double claimedAmount,
     String? referenceNumber,
-    required File receiptFile,
+    required XFile receiptFile,
   }) async {
     if (claimedAmount <= 0) {
       _errorMessage = 'Please enter a valid donation amount.';
@@ -175,7 +201,7 @@ class DonationController extends ChangeNotifier {
     required String platformName,
     required String accountName,
     required String accountNumber,
-    File? newQrFile,
+    XFile? newQrFile,
     String? existingQrUrl,
   }) async {
     if (!_verifyStaff(actor)) return false;
@@ -238,7 +264,7 @@ class DonationController extends ChangeNotifier {
     required String description,
     required List<String> concernedPetIds,
     String? singlePetPhotoUrl,
-    File? fillerImageFile,
+    XFile? fillerImageFile,
     String? existingFillerImageUrl,
     required double targetAmount,
     required DateTime targetDate,

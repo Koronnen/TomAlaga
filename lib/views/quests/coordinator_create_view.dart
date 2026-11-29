@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -61,7 +59,7 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
   final _targetAmountController = TextEditingController();
   DateTime _campaignTargetDate = DateTime.now().add(const Duration(days: 14));
   final Set<String> _campaignPetIds = {};
-  File? _campaignFillerFile;
+  XFile? _campaignFillerFile;
   bool _useDefaultAccounts = true;
   final List<PaymentPlatformAccount> _customAccounts = [];
 
@@ -343,7 +341,7 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
     final platformCtrl = TextEditingController();
     final nameCtrl = TextEditingController();
     final numberCtrl = TextEditingController();
-    File? qrFile;
+    XFile? qrFile;
 
     final result = await showDialog<PaymentPlatformAccount>(
       context: context,
@@ -377,7 +375,7 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
                       source: ImageSource.gallery,
                     );
                     if (picked != null) {
-                      setDialogState(() => qrFile = File(picked.path));
+                      setDialogState(() => qrFile = picked);
                     }
                   },
                   icon: const Icon(Icons.qr_code_2),
@@ -697,7 +695,7 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
                       source: ImageSource.gallery,
                     );
                     if (picked != null) {
-                      setState(() => _campaignFillerFile = File(picked.path));
+                      setState(() => _campaignFillerFile = picked);
                     }
                   },
                   icon: const Icon(Icons.image_outlined),

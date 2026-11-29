@@ -218,7 +218,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               ),
             ),
 
-          // Mode Switcher
+          // mde switcher
           Container(
             color: _surface,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -510,6 +510,7 @@ class _QuestCard extends StatelessWidget {
     final badgeColor = isHealth
         ? const Color(0xFF0D9488)
         : const Color(0xFFD97706);
+
     final remaining = quest.deadlineAt.difference(DateTime.now());
     final timeLabel = remaining.isNegative
         ? 'Expiring soon'
