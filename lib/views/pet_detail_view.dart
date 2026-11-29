@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-
 import '../controllers/pet_detail_controller.dart';
+import '../controllers/pet_registration_controller.dart';
 import '../models/map_pin_model.dart';
 import '../models/pet_model.dart';
 
@@ -11,14 +11,28 @@ enum _PetDetailSection { reviews, gallery }
 class PetDetailView extends StatefulWidget {
   final PetModel pet;
   final VoidCallback onBack;
+  final Stream<List<PetModel>>? petsStream;
 
-  const PetDetailView({super.key, required this.pet, required this.onBack});
+  const PetDetailView({
+    super.key,
+    required this.pet,
+    required this.onBack,
+    this.petsStream,
+  });
 
   @override
   State<PetDetailView> createState() => _PetDetailViewState();
 }
 
 class _PetDetailViewState extends State<PetDetailView> {
+  static const Map<String, Set<String>> _directoryAreaPinIds = {
+    'Area 1': {'area_1', 'zone_1_nw'},
+    'Area 2': {'area_2', 'zone_2_nc'},
+    'Area 3': {'area_3', 'zone_3_ne'},
+    'Area 4': {'area_4', 'zone_4_sw'},
+    'Area 5': {'area_5', 'zone_5_sc'},
+  };
+
   static const Map<String, String> _legacyAreaLabels = {
     'area_1': 'Area 1',
     'area_2': 'Area 2',
@@ -27,19 +41,58 @@ class _PetDetailViewState extends State<PetDetailView> {
     'area_5': 'Area 5',
   };
 
+  static const String _allAreasFilter = 'All Areas';
+  static const String _otherLocationsFilter = 'Other Locations';
+
   final PetDetailController _controller = PetDetailController();
+  final PetRegistrationController _petController = PetRegistrationController();
   final TextEditingController _reviewController = TextEditingController();
-  late final Stream<QuerySnapshot<Map<String, dynamic>>>? _reviewsStream =
-      widget.pet.id == null ? null : _controller.watchReviews(widget.pet.id!);
-  late final Stream<QuerySnapshot<Map<String, dynamic>>>? _galleryStream =
-      widget.pet.id == null ? null : _controller.watchGallery(widget.pet.id!);
+  final ScrollController _scrollController = ScrollController();
+
+  late PetModel _activePet;
+  Stream<QuerySnapshot>? _reviewsStream;
+  Stream<QuerySnapshot>? _galleryStream;
+  late final Stream<List<PetModel>> _catalogStream;
 
   _PetDetailSection _section = _PetDetailSection.reviews;
+  String _selectedCatalogFilter = _allAreasFilter;
   bool _isPostingReview = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _activePet = widget.pet;
+    _initPetStreams();
+    _catalogStream = widget.petsStream ?? _petController.streamPets();
+  }
+
+  void _initPetStreams() {
+    final petId = _activePet.id;
+    _reviewsStream = petId == null ? null : _controller.watchReviews(petId);
+    _galleryStream = petId == null ? null : _controller.watchGallery(petId);
+  }
+
+  void _selectPet(PetModel pet) {
+    setState(() {
+      _activePet = pet;
+      _section = _PetDetailSection.reviews;
+      _reviewController.clear();
+      _initPetStreams();
+    });
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+  }
 
   @override
   void dispose() {
     _reviewController.dispose();
+    _scrollController.dispose();
+    _petController.dispose();
     super.dispose();
   }
 
@@ -50,7 +103,7 @@ class _PetDetailViewState extends State<PetDetailView> {
   }
 
   Future<void> _postReview() async {
-    final petId = widget.pet.id;
+    final petId = _activePet.id;
     if (petId == null) {
       _showMessage('This cat cannot receive reviews because it has no ID.');
       return;
@@ -70,15 +123,15 @@ class _PetDetailViewState extends State<PetDetailView> {
   }
 
   String _mapPinText() {
-    if (!widget.pet.hasPin) return 'Not pinned yet';
-    final zoneId = widget.pet.zoneId;
+    if (!_activePet.hasPin) return 'Not pinned yet';
+    final zoneId = _activePet.zoneId;
     final location = zoneId == null
         ? 'Pinned'
         : MapPinModel.zones[zoneId] ??
             _legacyAreaLabels[zoneId] ??
             zoneId;
-    return '$location (${widget.pet.mapX!.toStringAsFixed(2)}, '
-        '${widget.pet.mapY!.toStringAsFixed(2)})';
+    return '$location (${_activePet.mapX!.toStringAsFixed(2)}, '
+        '${_activePet.mapY!.toStringAsFixed(2)})';
   }
 
   Widget _detailRow(String label, String value) {
@@ -110,7 +163,7 @@ class _PetDetailViewState extends State<PetDetailView> {
   }
 
   Widget _buildPetHeader() {
-    final imageUrl = widget.pet.imageUrl.trim();
+    final imageUrl = _activePet.imageUrl.trim();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
       child: Column(
@@ -130,12 +183,13 @@ class _PetDetailViewState extends State<PetDetailView> {
               ),
             ),
           ),
+          SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: imageUrl.isEmpty
                 ? Container(
                     height: 230,
-                    color: const Color.fromARGB(255, 223, 223, 223),
+                    color: Colors.white,
                     alignment: Alignment.center,
                     child: const Icon(
                       Icons.pets,
@@ -150,20 +204,20 @@ class _PetDetailViewState extends State<PetDetailView> {
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(
                       height: 230,
-                      color: const Color.fromARGB(255, 223, 223, 223),
+                      color: Colors.white,
                       alignment: Alignment.center,
                       child: const Text('Photo could not be loaded'),
                     ),
                   ),
           ),
           const SizedBox(height: 12),
-          _detailRow('Name', widget.pet.name),
-          _detailRow('Description', widget.pet.description),
-          _detailRow('Location', widget.pet.location),
+          _detailRow('Name', _activePet.name),
+          _detailRow('Description', _activePet.description),
+          _detailRow('Location', _activePet.location),
           _detailRow('Map Pin', _mapPinText()),
-          _detailRow('Neutered', widget.pet.neutered),
-          _detailRow('Vaccination', widget.pet.vaccination),
-          _detailRow('Condition', widget.pet.condition),
+          _detailRow('Neutered', _activePet.neutered),
+          _detailRow('Vaccination', _activePet.vaccination),
+          _detailRow('Condition', _activePet.condition),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -175,7 +229,7 @@ class _PetDetailViewState extends State<PetDetailView> {
                       setState(() => _section = _PetDetailSection.reviews),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: _sectionButton(
                   label: 'Gallery',
@@ -184,6 +238,7 @@ class _PetDetailViewState extends State<PetDetailView> {
                       setState(() => _section = _PetDetailSection.gallery),
                 ),
               ),
+              const SizedBox(width: 8),
             ],
           ),
         ],
@@ -196,11 +251,15 @@ class _PetDetailViewState extends State<PetDetailView> {
     required bool selected,
     required VoidCallback onPressed,
   }) {
+    final textColor = selected ? Colors.black : Colors.grey.shade700;
+
     return ElevatedButton(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
-        backgroundColor: selected ? const Color(0xFFFEC00F) : Colors.white,
-        foregroundColor: Colors.black,
+        backgroundColor: selected
+            ? const Color(0xFFFEC00F)
+            : const Color.fromARGB(255, 223, 223, 223),
+        foregroundColor: textColor,
         elevation: 0,
         padding: const EdgeInsets.symmetric(vertical: 10),
         shape: RoundedRectangleBorder(
@@ -210,7 +269,11 @@ class _PetDetailViewState extends State<PetDetailView> {
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
+        style: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+          color: textColor,
+        ),
       ),
     );
   }
@@ -231,7 +294,7 @@ class _PetDetailViewState extends State<PetDetailView> {
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color.fromARGB(255, 223, 223, 223),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: Colors.black),
       ),
@@ -278,7 +341,7 @@ class _PetDetailViewState extends State<PetDetailView> {
       );
     }
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    return StreamBuilder<QuerySnapshot>(
       stream: reviewsStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
@@ -304,7 +367,7 @@ class _PetDetailViewState extends State<PetDetailView> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'No reviews yet. Be the first to share about ${widget.pet.name}.',
+                'No reviews yet. Be the first to share about ${_activePet.name}.',
                 style: GoogleFonts.inter(fontSize: 13, color: Colors.black87),
               ),
             ),
@@ -312,7 +375,7 @@ class _PetDetailViewState extends State<PetDetailView> {
         }
         return SliverList(
           delegate: SliverChildBuilderDelegate(
-            (context, index) => _reviewCard(reviews[index].data()),
+            (context, index) => _reviewCard(reviews[index].data() as Map<String, dynamic>),
             childCount: reviews.length,
           ),
         );
@@ -331,7 +394,7 @@ class _PetDetailViewState extends State<PetDetailView> {
       );
     }
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    return StreamBuilder<QuerySnapshot>(
       stream: galleryStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
@@ -352,7 +415,7 @@ class _PetDetailViewState extends State<PetDetailView> {
         }
 
         final photos = (snapshot.data?.docs ?? []).where((doc) {
-          final data = doc.data();
+          final data = doc.data() as Map<String, dynamic>;
           return (data['imageUrl'] ?? data['url'] ?? '')
               .toString()
               .trim()
@@ -375,10 +438,9 @@ class _PetDetailViewState extends State<PetDetailView> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           sliver: SliverGrid(
             delegate: SliverChildBuilderDelegate((context, index) {
-              final data = photos[index].data();
-              final imageUrl = (data['imageUrl'] ?? data['url'])
-                  .toString()
-                  .trim();
+              final data = photos[index].data() as Map<String, dynamic>;
+              final imageUrl =
+                  (data['imageUrl'] ?? data['url']).toString().trim();
               return ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: Image.network(
@@ -404,6 +466,234 @@ class _PetDetailViewState extends State<PetDetailView> {
     );
   }
 
+  String? _zoneIdForPet(PetModel pet) {
+    if (!pet.hasPin) return null;
+    if (pet.zoneId != null && pet.zoneId!.isNotEmpty) return pet.zoneId;
+    return MapPinModel.detectZone(pet.mapX!, pet.mapY!).$1;
+  }
+
+  List<PetModel> _filterCatalogPets(List<PetModel> pets) {
+    if (_selectedCatalogFilter == _allAreasFilter) return pets;
+
+    return pets.where((pet) {
+      final zoneId = _zoneIdForPet(pet);
+      if (_selectedCatalogFilter == _otherLocationsFilter) {
+        return zoneId == null ||
+            !_directoryAreaPinIds.values
+                .any((areaIds) => areaIds.contains(zoneId));
+      }
+      return _directoryAreaPinIds[_selectedCatalogFilter]?.contains(zoneId) ??
+          false;
+    }).toList();
+  }
+
+  Widget _buildCatalogAreaFilters() {
+    final filters = [
+      _allAreasFilter,
+      ..._directoryAreaPinIds.keys,
+      _otherLocationsFilter,
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Row(
+        children: filters.map((filter) {
+          final isSelected = _selectedCatalogFilter == filter;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(filter),
+              selected: isSelected,
+              showCheckmark: false,
+              backgroundColor: Colors.white,
+              selectedColor: const Color(0xFFFEC00F),
+              side: const BorderSide(color: Colors.black),
+              labelStyle: GoogleFonts.inter(
+                color: Colors.black,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+              onSelected: (_) {
+                setState(() => _selectedCatalogFilter = filter);
+              },
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _labeledInfo(String label, String value) {
+    return Text.rich(
+      TextSpan(
+        style: GoogleFonts.inter(fontSize: 13, color: Colors.black),
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          TextSpan(text: value),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCatalogPetCard(PetModel pet) {
+    final isCurrentPet =
+        pet.id != null && _activePet.id != null && pet.id == _activePet.id;
+    final zoneLabel = pet.zoneId != null
+        ? (MapPinModel.zones[pet.zoneId] ??
+            _legacyAreaLabels[pet.zoneId] ??
+            pet.zoneId!)
+        : null;
+
+    return Card(
+      color: isCurrentPet ? const Color(0xFFFFF8E1) : Colors.grey.shade100,
+      elevation: 0,
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: Colors.black,
+          width: isCurrentPet ? 2 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _selectPet(pet),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (pet.imageUrl.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    pet.imageUrl,
+                    height: 220,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stack) => Text(
+                      'Photo could not be loaded',
+                      style:
+                          GoogleFonts.inter(fontSize: 13, color: Colors.black),
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  'No photo',
+                  style:
+                      GoogleFonts.inter(fontSize: 13, color: Colors.black54),
+                ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      pet.name,
+                      style: GoogleFonts.inter(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (isCurrentPet)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEC00F),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.black),
+                      ),
+                      child: Text(
+                        'Viewing',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const Divider(color: Colors.black12, height: 18),
+              _labeledInfo('Description', pet.description),
+              _labeledInfo('Location', pet.location),
+              if (pet.hasPin)
+                _labeledInfo(
+                  'Map Pin',
+                  '${zoneLabel ?? 'Pinned'} '
+                      '(${pet.mapX!.toStringAsFixed(2)}, ${pet.mapY!.toStringAsFixed(2)})',
+                )
+              else
+                _labeledInfo('Map Pin', 'Not pinned yet'),
+              _labeledInfo('Neutered', pet.neutered),
+              _labeledInfo('Vaccination', pet.vaccination),
+              _labeledInfo('Condition', pet.condition),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCatalog() {
+    return StreamBuilder<List<PetModel>>(
+      stream: _catalogStream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Failed to load cats: ${snapshot.error}'),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+
+        final pets = snapshot.data!;
+        final filteredPets = _filterCatalogPets(pets);
+
+        return SliverList(
+          delegate: SliverChildListDelegate([
+            _buildCatalogAreaFilters(),
+            if (pets.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: Text('No cats registered yet.')),
+              )
+            else if (filteredPets.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Center(
+                  child: Text('No cats found in $_selectedCatalogFilter.'),
+                ),
+              )
+            else
+              ...filteredPets.map(_buildCatalogPetCard),
+            const SizedBox(height: 16),
+          ]),
+        );
+      },
+    );
+  }
+
   Widget _buildReviewComposer(String? petId) {
     if (petId == null) return const SliverToBoxAdapter(child: SizedBox());
 
@@ -419,7 +709,8 @@ class _PetDetailViewState extends State<PetDetailView> {
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                hintText: 'Write a review about ${widget.pet.name}...',
+                hintText: 'Write a review about ${_activePet.name}...',
+                hintStyle: GoogleFonts.inter(fontSize: 12),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -463,8 +754,9 @@ class _PetDetailViewState extends State<PetDetailView> {
 
   @override
   Widget build(BuildContext context) {
-    final petId = widget.pet.id;
+    final petId = _activePet.id;
     return CustomScrollView(
+      controller: _scrollController,
       slivers: [
         SliverToBoxAdapter(child: _buildPetHeader()),
         if (_section == _PetDetailSection.reviews) ...[

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -36,7 +35,8 @@ class _DonateSheetState extends State<DonateSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _refController = TextEditingController();
-  File? _receiptImage;
+  XFile? _receiptImage;
+  Uint8List? _receiptImageBytes;
   bool _isSubmitting = false;
 
   @override
@@ -53,7 +53,12 @@ class _DonateSheetState extends State<DonateSheet> {
       imageQuality: 80,
     );
     if (picked != null) {
-      setState(() => _receiptImage = File(picked.path));
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _receiptImage = picked;
+        _receiptImageBytes = bytes;
+      });
     }
   }
 
@@ -205,10 +210,8 @@ class _DonateSheetState extends State<DonateSheet> {
                             height: 190,
                             width: 190,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.qr_code_2,
-                              size: 120,
-                            ),
+                            errorBuilder: (_, __, ___) =>
+                                const Icon(Icons.qr_code_2, size: 120),
                           ),
                         )
                       else
@@ -275,7 +278,10 @@ class _DonateSheetState extends State<DonateSheet> {
                     Row(
                       children: [
                         Chip(
-                          avatar: const Icon(Icons.account_balance_wallet, size: 16),
+                          avatar: const Icon(
+                            Icons.account_balance_wallet,
+                            size: 16,
+                          ),
                           label: Text(_selectedPlatform!.platformName),
                         ),
                         const Spacer(),
@@ -289,8 +295,9 @@ class _DonateSheetState extends State<DonateSheet> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _amountController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       decoration: const InputDecoration(
                         labelText: 'Amount Donated (PHP)',
                         prefixText: '₱ ',
@@ -322,15 +329,13 @@ class _DonateSheetState extends State<DonateSheet> {
                         height: 150,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: theme.colorScheme.outline,
-                          ),
+                          border: Border.all(color: theme.colorScheme.outline),
                         ),
-                        child: _receiptImage != null
+                        child: _receiptImageBytes != null
                             ? ClipRRect(
                                 borderRadius: BorderRadius.circular(11),
-                                child: Image.file(
-                                  _receiptImage!,
+                                child: Image.memory(
+                                  _receiptImageBytes!,
                                   fit: BoxFit.cover,
                                 ),
                               )
@@ -359,7 +364,9 @@ class _DonateSheetState extends State<DonateSheet> {
                             ? const SizedBox(
                                 height: 20,
                                 width: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Text('Send Proof'),
                       ),
