@@ -274,7 +274,7 @@ class _FullScreenMapPickerPageState extends State<_FullScreenMapPickerPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(title: Text(widget.title, style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold))),
       body: SafeArea(
         child: CampusMapCanvas(
           pins: widget.existingPins,
