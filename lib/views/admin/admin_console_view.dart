@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../controllers/admin_controller.dart';
+import '../../controllers/donation_controller.dart';
 import '../../controllers/quest_controller.dart';
 import '../../models/admin_user_model.dart';
 import '../../models/audit_log_model.dart';
 import '../../models/quest_model.dart';
+import '../donations/admin_campaign_management_view.dart';
 import 'widgets/audit_log_tab.dart';
 import 'widgets/quest_custody_tab.dart';
 import 'widgets/user_management_tab.dart';
@@ -13,12 +15,16 @@ class AdminConsoleView extends StatefulWidget {
   final AdminUserModel currentStaffUser;
   final AdminController? adminController;
   final QuestController? questController;
+  final DonationController? donationController;
+  final VoidCallback? onClose;
 
   const AdminConsoleView({
     super.key,
     required this.currentStaffUser,
     this.adminController,
     this.questController,
+    this.donationController,
+    this.onClose,
   });
 
   @override
@@ -32,8 +38,10 @@ class _AdminConsoleViewState extends State<AdminConsoleView> {
 
   late final AdminController _adminController;
   late final QuestController _questController;
+  late final DonationController _donationController;
   late final bool _ownsAdminController;
   late final bool _ownsQuestController;
+  late final bool _ownsDonationController;
 
   @override
   void initState() {
@@ -42,12 +50,15 @@ class _AdminConsoleViewState extends State<AdminConsoleView> {
     _ownsQuestController = widget.questController == null;
     _adminController = widget.adminController ?? AdminController();
     _questController = widget.questController ?? QuestController();
+    _ownsDonationController = widget.donationController == null;
+    _donationController = widget.donationController ?? DonationController();
   }
 
   @override
   void dispose() {
     if (_ownsAdminController) _adminController.dispose();
     if (_ownsQuestController) _questController.dispose();
+    if (_ownsDonationController) _donationController.dispose();
     super.dispose();
   }
 
@@ -59,6 +70,13 @@ class _AdminConsoleViewState extends State<AdminConsoleView> {
         appBar: AppBar(
           backgroundColor: _charcoal,
           foregroundColor: Colors.white,
+          leading: widget.onClose == null
+              ? null
+              : IconButton(
+                  onPressed: widget.onClose,
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: 'Back to profile',
+                ),
           title: const Text('Admin'),
         ),
         body: const Center(
@@ -79,12 +97,19 @@ class _AdminConsoleViewState extends State<AdminConsoleView> {
         ),
       ),
       child: DefaultTabController(
-        length: 3,
+        length: 4,
         child: Scaffold(
           backgroundColor: _background,
           appBar: AppBar(
             backgroundColor: _charcoal,
             foregroundColor: Colors.white,
+            leading: widget.onClose == null
+                ? null
+                : IconButton(
+                    onPressed: widget.onClose,
+                    icon: const Icon(Icons.arrow_back),
+                    tooltip: 'Back to profile',
+                  ),
             title: const Text('Admin'),
             bottom: const TabBar(
               indicatorColor: _gold,
@@ -92,6 +117,7 @@ class _AdminConsoleViewState extends State<AdminConsoleView> {
               unselectedLabelColor: Color(0xFFA1A1AA),
               tabs: [
                 Tab(text: 'Quests'),
+                Tab(text: 'Donations'),
                 Tab(text: 'Users'),
                 Tab(text: 'Audit log'),
               ],
@@ -120,6 +146,10 @@ class _AdminConsoleViewState extends State<AdminConsoleView> {
                             userLookup: userMap,
                             adminController: _adminController,
                             questController: _questController,
+                          ),
+                          AdminDonationsTab(
+                            controller: _donationController,
+                            currentStaff: widget.currentStaffUser,
                           ),
                           UserManagementTab(
                             currentStaffUser: widget.currentStaffUser,
