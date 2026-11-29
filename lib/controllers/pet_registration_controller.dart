@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/pet_model.dart';
+import '../models/user_model.dart';
 
 /// Pet records live in Cloud Firestore (`pets` collection).
 /// Supabase Storage is used only to host the cat photo.
@@ -33,6 +34,17 @@ class PetRegistrationController extends ChangeNotifier {
 
   CollectionReference<Map<String, dynamic>> get _pets =>
       _firestore.collection(collectionName);
+
+  /// Fresh read of the signed-in user's profile (role, careIndex, suspension).
+  /// Returns null when signed out or when the profile does not exist.
+  Future<AppUser?> fetchCurrentUser() async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return null;
+    final doc = await _firestore.collection('users').doc(uid).get();
+    final data = doc.data();
+    if (!doc.exists || data == null) return null;
+    return AppUser.fromMap({...data, 'uid': doc.id});
+  }
 
   void _setLoading(bool value) {
     isLoading = value;
@@ -90,6 +102,7 @@ class PetRegistrationController extends ChangeNotifier {
     required String name,
     required String location,
     required String description,
+    String? excludeId,
   }) async {
     _setLoading(true);
     errorMessage = null;
@@ -99,6 +112,7 @@ class PetRegistrationController extends ChangeNotifier {
       final candidates = snapshot.docs
           .map(PetModel.fromFirestore)
           .where((pet) => pet.verificationStatus != 'rejected')
+          .where((pet) => excludeId == null || pet.id != excludeId)
           .toList();
 
       final newKeywords = _keywords(description);
@@ -234,6 +248,153 @@ class PetRegistrationController extends ChangeNotifier {
       errorMessage = message;
       _setLoading(false);
       return false;
+    }
+  }
+
+  /// Updates an existing pet's details and its `active` / `inactive` status.
+  ///
+  /// Only an admin, a coordinator, or a caregiver with careIndex >= 99 may do
+  /// this (re-checked here against a fresh read of the user's profile, and
+  /// enforced again by firestore.rules). The picked photo, if any, replaces the
+  /// current one; the map pin is only written when [mapX]/[mapY] are provided.
+  /// verificationStatus, registeredBy and createdAt are never touched, and
+  /// `lastUpdated` is left alone so an edit does not reset the 7-day check-in.
+  ///
+  /// Returns the updated [PetModel] on success, or null (see [errorMessage]).
+  Future<PetModel?> updatePet({
+    required PetModel pet,
+    required String name,
+    required String description,
+    required String location,
+    required String neutered,
+    required String vaccination,
+    required String condition,
+    required String status,
+    double? mapX,
+    double? mapY,
+    String? zoneId,
+    String? landmarkId,
+  }) async {
+    _setLoading(true);
+    errorMessage = null;
+
+    final id = pet.id;
+    if (id == null || id.isEmpty) {
+      errorMessage = 'This pet has no id and cannot be edited.';
+      _setLoading(false);
+      return null;
+    }
+    if (!PetModel.validStatuses.contains(status)) {
+      errorMessage = 'Invalid status: $status';
+      _setLoading(false);
+      return null;
+    }
+    final cleanName = name.trim();
+    final cleanLocation = location.trim();
+    if (cleanName.isEmpty || cleanLocation.isEmpty) {
+      errorMessage = 'Name and location are required.';
+      _setLoading(false);
+      return null;
+    }
+
+    // Permission guard.
+    try {
+      final actor = await fetchCurrentUser();
+      if (actor == null || !actor.canManagePets) {
+        errorMessage = 'You do not have permission to edit pet information.';
+        _setLoading(false);
+        return null;
+      }
+    } catch (e) {
+      errorMessage = 'Could not verify your permissions: $e';
+      _setLoading(false);
+      return null;
+    }
+
+    // Step 1: new photo (optional) -> Supabase Storage
+    String? newImageUrl;
+    String? uploadedPath;
+    if (selectedImageBytes != null) {
+      try {
+        final ext = _extensionOf(selectedImageName ?? 'photo.jpg');
+        final path = 'pets/${DateTime.now().millisecondsSinceEpoch}.$ext';
+        await _supabase.storage.from(bucketName).uploadBinary(
+              path,
+              selectedImageBytes!,
+              fileOptions: FileOptions(
+                contentType: _contentTypeFor(ext),
+                upsert: false,
+              ),
+            );
+        uploadedPath = path;
+        newImageUrl = _supabase.storage.from(bucketName).getPublicUrl(path);
+      } catch (e) {
+        errorMessage = 'Photo upload failed: $e';
+        _setLoading(false);
+        return null;
+      }
+    }
+
+    // Step 2: update -> Cloud Firestore
+    try {
+      final vaccines = vaccination.trim();
+      final cleanVaccines = vaccines.isEmpty ? 'Unknown' : vaccines;
+      final cleanDescription = description.trim();
+      final cleanCondition = condition.trim();
+      final hasPin = mapX != null && mapY != null;
+      final cleanZoneId = zoneId?.trim();
+      final resolvedZoneId =
+          (cleanZoneId == null || cleanZoneId.isEmpty) ? null : cleanZoneId;
+      final resolvedLandmarkId = landmarkId?.trim() ?? '';
+
+      await _pets.doc(id).update({
+        'name': cleanName,
+        'description': cleanDescription,
+        'location': cleanLocation,
+        'neutered': neutered,
+        'vaccination': cleanVaccines,
+        'condition': cleanCondition,
+        'status': status,
+        if (newImageUrl != null) 'imageUrl': newImageUrl,
+        if (hasPin) ...{
+          'mapX': mapX,
+          'mapY': mapY,
+          'zoneId': resolvedZoneId,
+          'landmarkId': resolvedLandmarkId,
+        },
+      });
+
+      selectedImageBytes = null;
+      selectedImageName = null;
+      _setLoading(false);
+
+      return pet.copyWith(
+        name: cleanName,
+        description: cleanDescription,
+        location: cleanLocation,
+        neutered: neutered,
+        vaccination: cleanVaccines,
+        condition: cleanCondition,
+        status: status,
+        imageUrl: newImageUrl,
+        mapX: hasPin ? mapX : null,
+        mapY: hasPin ? mapY : null,
+        zoneId: hasPin ? resolvedZoneId : null,
+        landmarkId: hasPin ? resolvedLandmarkId : null,
+      );
+    } catch (e) {
+      var message = 'Failed to update pet: $e';
+      if (uploadedPath != null) {
+        try {
+          await _supabase.storage.from(bucketName).remove([uploadedPath]);
+        } catch (_) {
+          message += '\nThe uploaded photo could not be removed '
+              'automatically ($uploadedPath).';
+        }
+      }
+      errorMessage = message;
+      _setLoading(false);
+      return null;
     }
   }
 

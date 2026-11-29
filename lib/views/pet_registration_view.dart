@@ -8,7 +8,12 @@ import '../utils/campus_map_landmark_constants.dart';
 import 'map/campus_map_picker.dart';
 
 class PetRegistrationView extends StatefulWidget {
-  const PetRegistrationView({super.key});
+  /// When provided, the form opens in Edit mode, pre-filled with this pet.
+  final PetModel? existingPet;
+
+  const PetRegistrationView({super.key, this.existingPet});
+
+  bool get isEditMode => existingPet != null;
 
   @override
   State<PetRegistrationView> createState() => _PetRegistrationViewState();
@@ -16,7 +21,8 @@ class PetRegistrationView extends StatefulWidget {
 
 class _PetRegistrationViewState extends State<PetRegistrationView> {
   static const Color _yellow = Color(0xFFFEC00F);
-  static const Color _black = Color(0xFF111111);
+  static const Color _black = Color(0xFF18181B);
+  static const Color _border = Color(0xFFE2E8F0);
   static const Color _surface = Color(0xFFFAF8F2);
 
   static const Map<String, Set<String>> _CatalogAreaPinIds = {
@@ -58,6 +64,59 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
   PickedMapLocation? _pickedLocation;
   String? _pinError;
 
+  // Edit mode
+  String _status = PetModel.statusActive;
+  bool _pinChanged = false;
+  bool? _canEdit; // null while the permission check is loading
+
+  bool get _hasExistingPhoto =>
+      (widget.existingPet?.imageUrl ?? '').trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    final pet = widget.existingPet;
+    if (pet == null) return;
+
+    _nameController.text = pet.name;
+    _descriptionController.text = pet.description;
+    _locationController.text = pet.location;
+    _vaccinationController.text =
+        pet.vaccination == 'Unknown' ? '' : pet.vaccination;
+    _conditionController.text = pet.condition;
+    _neutered =
+        _neuteredOptions.contains(pet.neutered) ? pet.neutered : 'Unknown';
+    _status = pet.status;
+    _locationWasAutoFilled = false;
+
+    if (pet.hasPin) {
+      final (detectedId, detectedName) =
+          MapPinModel.detectZone(pet.mapX!, pet.mapY!);
+      final zoneId = (pet.zoneId != null && pet.zoneId!.isNotEmpty)
+          ? pet.zoneId!
+          : detectedId;
+      _pickedLocation = PickedMapLocation(
+        mapX: pet.mapX!,
+        mapY: pet.mapY!,
+        zoneId: zoneId,
+        zoneName: MapPinModel.zones[zoneId] ?? detectedName,
+      );
+    }
+    _loadPermission();
+  }
+
+  Future<void> _loadPermission() async {
+    bool allowed = false;
+    try {
+      final user = await _controller.fetchCurrentUser();
+      allowed = user?.canManagePets ?? false;
+    } catch (_) {
+      allowed = false;
+    }
+    if (!mounted) return;
+    setState(() => _canEdit = allowed);
+  }
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -77,6 +136,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
   void _handleLocationPicked(PickedMapLocation picked) {
     setState(() {
       _pickedLocation = picked;
+      _pinChanged = true;
       _pinError = null;
 
       if (_locationController.text.trim().isEmpty || _locationWasAutoFilled) {
@@ -87,7 +147,10 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     });
   }
 
-  Future<bool> _confirmDuplicates(List<PetModel> matches) async {
+  Future<bool> _confirmDuplicates(
+    List<PetModel> matches, {
+    String confirmLabel = 'Register Anyway',
+  }) async {
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -119,7 +182,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Register Anyway'),
+            child: Text(confirmLabel),
           ),
         ],
       ),
@@ -188,6 +251,57 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
       _showMessage('Cat registered. Verification is pending.');
     } else {
       _showMessage(_controller.errorMessage ?? 'Registration failed.');
+    }
+  }
+
+  Future<void> _submitEdit() async {
+    final pet = widget.existingPet;
+    if (pet == null) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    // Only look for duplicates when the name actually changed.
+    final nameChanged = _nameController.text.trim().toLowerCase() !=
+        pet.name.trim().toLowerCase();
+    if (nameChanged) {
+      final matches = await _controller.checkDuplicates(
+        name: _nameController.text,
+        location: _locationController.text,
+        description: _descriptionController.text,
+        excludeId: pet.id,
+      );
+      if (!mounted) return;
+      if (_controller.errorMessage != null) {
+        _showMessage(_controller.errorMessage!);
+        return;
+      }
+      if (matches.isNotEmpty) {
+        final proceed =
+            await _confirmDuplicates(matches, confirmLabel: 'Save Anyway');
+        if (!proceed || !mounted) return;
+      }
+    }
+
+    final picked = _pinChanged ? _pickedLocation : null;
+    final updated = await _controller.updatePet(
+      pet: pet,
+      name: _nameController.text,
+      description: _descriptionController.text,
+      location: _locationController.text,
+      neutered: _neutered,
+      vaccination: _vaccinationController.text,
+      condition: _conditionController.text,
+      status: _status,
+      mapX: picked?.mapX,
+      mapY: picked?.mapY,
+      zoneId: picked?.zoneId,
+      landmarkId: picked?.nearestLandmark?.id,
+    );
+    if (!mounted) return;
+
+    if (updated != null) {
+      Navigator.of(context).pop(updated);
+    } else {
+      _showMessage(_controller.errorMessage ?? 'Could not update pet.');
     }
   }
 
@@ -275,6 +389,105 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     );
   }
 
+  Widget _buildStatusCard() {
+    return _sectionCard(
+      title: 'Status',
+      children: [
+        Text(
+          'Inactive pets are flagged in the directory and hidden from the '
+          'campus map.',
+          style: GoogleFonts.inter(fontSize: 12, color: Colors.black54),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment<String>(
+                value: PetModel.statusActive,
+                label: Text('Active'),
+                icon: Icon(Icons.check_circle_outline, size: 18),
+              ),
+              ButtonSegment<String>(
+                value: PetModel.statusInactive,
+                label: Text('Inactive'),
+                icon: Icon(Icons.pause_circle_outline, size: 18),
+              ),
+            ],
+            selected: {_status},
+            onSelectionChanged: _controller.isLoading
+                ? null
+                : (selection) => setState(() => _status = selection.first),
+            style: ButtonStyle(
+              backgroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? _black
+                    : Colors.white,
+              ),
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? _yellow
+                    : _black,
+              ),
+              side: const WidgetStatePropertyAll(BorderSide(color: _border)),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              textStyle: WidgetStatePropertyAll(
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEditScaffold() {
+    return Scaffold(
+      backgroundColor: _surface,
+      appBar: AppBar(
+        backgroundColor: _black,
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: Text(
+          'Edit Pet',
+          style: GoogleFonts.inter(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+      ),
+      body: ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) {
+          final canEdit = _canEdit;
+          if (canEdit == null) {
+            return const Center(
+              child: CircularProgressIndicator(color: _yellow),
+            );
+          }
+          if (!canEdit) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'You do not have permission to edit pet information.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(fontSize: 14, color: Colors.black87),
+                ),
+              ),
+            );
+          }
+          return _buildRegisterTab();
+        },
+      ),
+    );
+  }
+
   Widget _buildRegisterTab() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -304,6 +517,17 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                           ? Image.memory(
                               _controller.selectedImageBytes!,
                               fit: BoxFit.cover,
+                            )
+                          : _hasExistingPhoto
+                          ? Image.network(
+                              widget.existingPet!.imageUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const Center(
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  color: Colors.black54,
+                                ),
+                              ),
                             )
                           : Center(
                               child: Column(
@@ -339,7 +563,9 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                             Text(
                               _controller.selectedImageBytes != null
                                   ? 'Selected: ${_controller.selectedImageName ?? ''}'
-                                  : 'Add a clear photo of the pet',
+                                  : _hasExistingPhoto
+                                      ? 'Current photo is kept unless you change it'
+                                      : 'Add a clear photo of the pet',
                               style: GoogleFonts.inter(
                                 color: _controller.selectedImageBytes != null
                                     ? Colors.black87
@@ -360,7 +586,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                                 color: _yellow,
                               ),
                               label: Text(
-                                _controller.selectedImageBytes == null
+                                (_controller.selectedImageBytes == null &&
+                                        !_hasExistingPhoto)
                                     ? 'Upload Photo'
                                     : 'Change Photo',
                                 style: GoogleFonts.inter(
@@ -454,6 +681,11 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
             ),
             const SizedBox(height: 16),
 
+            if (widget.isEditMode) ...[
+              _buildStatusCard(),
+              const SizedBox(height: 16),
+            ],
+
             // Card 3: Map Location at the End
             _sectionCard(
               title: 'Spotted Location',
@@ -469,15 +701,6 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                       : _nameController.text.trim(),
                   overlayTitle: 'Pin Cat Location',
                 ),
-                if (_pinError != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    _pinError!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: const Color.fromARGB(255, 113, 3, 3),
-                        ),
-                  ),
-                ],
                 if (_pinError != null) ...[
                   const SizedBox(height: 6),
                   Text(
@@ -509,14 +732,16 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
               child: Column(
                 children: [
                   ElevatedButton(
-                    onPressed: _controller.isLoading ? null : _submit,
+                    onPressed: _controller.isLoading
+                        ? null
+                        : (widget.isEditMode ? _submitEdit : _submit),
                     style: _buttonStyle().copyWith(
                       padding: const WidgetStatePropertyAll(
                         EdgeInsets.symmetric(vertical: 16, horizontal: 36),
                       ),
                     ),
                     child: Text(
-                      'Submit Registration',
+                      widget.isEditMode ? 'Save Changes' : 'Submit Registration',
                       style: GoogleFonts.inter(
                         color: Colors.white,
                         fontSize: 15,
@@ -611,15 +836,40 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                       GoogleFonts.inter(fontSize: 13, color: Colors.black54),
                 ),
               const SizedBox(height: 8),
-              Text(
-                pet.name,
-                style: GoogleFonts.inter(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      pet.name,
+                      style: GoogleFonts.inter(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (pet.isInactive)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _border,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        'Inactive',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const Divider(color: Colors.black12, height: 22),
               _labeledInfo('Description', pet.description),
@@ -748,6 +998,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.isEditMode) return _buildEditScaffold();
     return DefaultTabController(
       length: 2,
       child: Scaffold(

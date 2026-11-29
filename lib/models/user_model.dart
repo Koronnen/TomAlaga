@@ -36,6 +36,18 @@ class AppUser {
 
   bool get isStaff => role == 'coordinator' || role == 'admin';
 
+  /// Care Index at which a trusted caregiver may edit pet info and status.
+  /// Keep in sync with canEditPet() in firestore.rules.
+  static const int petEditCareIndexThreshold = 99;
+
+  /// Admin/coordinator (not suspended). Can delete bowl pins.
+  bool get isAdminOrCoordinator => !isSuspended && isStaff;
+
+  /// Admin, coordinator, or trusted caregiver (careIndex >= 99).
+  /// Can edit pet info and toggle `active` / `inactive`.
+  bool get canManagePets =>
+      !isSuspended && (isStaff || careIndex >= petEditCareIndexThreshold);
+
   TrustTier get trustTier {
     if (isSuspended) return TrustTier.suspended;
     if (isStaff || careIndex >= CarePoints.trustedTierThreshold) {

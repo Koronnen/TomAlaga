@@ -1,6 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class PetModel {
+  static const String statusActive = 'active';
+  static const String statusInactive = 'inactive';
+  static const List<String> validStatuses = [statusActive, statusInactive];
+
+  /// Legacy documents have no `status`; anything unknown counts as active.
+  static String normalizeStatus(dynamic raw) {
+    final value = (raw ?? '').toString().trim().toLowerCase();
+    return validStatuses.contains(value) ? value : statusActive;
+  }
+
   final String? id;
   final String name;
   final String description;
@@ -15,6 +25,7 @@ class PetModel {
   final String imageUrl;
   final String registeredBy;
   final String verificationStatus;
+  final String status; // 'active' | 'inactive'
   final DateTime? createdAt; // null while the server timestamp is pending
   final DateTime? lastUpdated;
 
@@ -33,12 +44,15 @@ class PetModel {
     this.imageUrl = '',
     this.registeredBy = '',
     this.verificationStatus = 'pending',
+    this.status = statusActive,
     this.createdAt,
     this.lastUpdated,
   });
 
   bool get hasPin => mapX != null && mapY != null;
   bool get isVisibleOnPublicMap => verificationStatus == 'verified' && hasPin;
+  bool get isActive => status == statusActive;
+  bool get isInactive => status == statusInactive;
 
   factory PetModel.fromMap(Map<String, dynamic> map, {String? id}) {
     final created = map['createdAt'];
@@ -57,6 +71,7 @@ class PetModel {
       condition: (map['condition'] ?? '').toString(),
       imageUrl: (map['imageUrl'] ?? '').toString(),
       verificationStatus: (map['verificationStatus'] ?? 'pending').toString(),
+      status: normalizeStatus(map['status']),
       registeredBy: (map['registeredBy'] ?? '').toString(),
       createdAt: created is Timestamp ? created.toDate() : null,
       lastUpdated: updated is Timestamp ? updated.toDate() : null,
@@ -83,6 +98,7 @@ class PetModel {
       'condition': condition.trim(),
       'imageUrl': imageUrl,
       'verificationStatus': verificationStatus,
+      'status': status,
       'registeredBy': registeredBy,
       'createdAt': createdAt != null
           ? Timestamp.fromDate(createdAt!)
@@ -105,6 +121,7 @@ class PetModel {
     String? condition,
     String? imageUrl,
     String? verificationStatus,
+    String? status,
     String? registeredBy,
     DateTime? createdAt,
     DateTime? lastUpdated,
@@ -123,6 +140,7 @@ class PetModel {
       condition: condition ?? this.condition,
       imageUrl: imageUrl ?? this.imageUrl,
       verificationStatus: verificationStatus ?? this.verificationStatus,
+      status: status ?? this.status,
       registeredBy: registeredBy ?? this.registeredBy,
       createdAt: createdAt ?? this.createdAt,
       lastUpdated: lastUpdated ?? this.lastUpdated,

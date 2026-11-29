@@ -20,7 +20,8 @@ class CampusMapView extends StatefulWidget {
 
 class _CampusMapViewState extends State<CampusMapView> {
   static const Color _yellow = Color(0xFFFEC00F);
-  static const Color _black = Color(0xFF111111);
+  static const Color _black = Color(0xFF18181B);
+  static const Color _danger = Color.fromARGB(255, 113, 3, 3);
   static const Color _surface = Color(0xFFFAF8F2);
   static const Color _trackBg = Color(0xFFF5F1E8);
   static const Color _cardBorder = Color(0xFFDCD6C8);
@@ -43,6 +44,9 @@ class _CampusMapViewState extends State<CampusMapView> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         backgroundColor: _black,
         content: Text(
           text,
@@ -491,6 +495,68 @@ class _CampusMapViewState extends State<CampusMapView> {
     );
   }
 
+  /// Admin/coordinator flow: confirm -> delete -> floating SnackBar.
+  Future<void> _confirmAndDeleteBowl(
+    MapPinModel pin,
+    BuildContext sheetCtx,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
+        ),
+        title: Text(
+          'Delete Bowl Pin?',
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.bold,
+            fontSize: 17,
+            color: _black,
+          ),
+        ),
+        content: Text(
+          'This will permanently remove "${pin.title}" from the campus map. '
+          'This action cannot be undone.',
+          style: GoogleFonts.inter(fontSize: 13.5, color: Colors.black87),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.inter(
+                color: Colors.black87,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            style: _buttonStyle(
+              backgroundColor: _danger,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+
+    try {
+      await _controller.deleteBowlPin(pin.id);
+      _showMessage('Deleted "${pin.title}".');
+    } catch (e) {
+      _showMessage('Could not delete bowl pin: $e');
+    }
+  }
+
   void _showBowlBottomSheet(MapPinModel pin) {
     showModalBottomSheet(
       context: context,
@@ -498,65 +564,99 @@ class _CampusMapViewState extends State<CampusMapView> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _sheetHandle(),
-              Row(
+      builder: (sheetCtx) => ListenableBuilder(
+        listenable: _controller,
+        builder: (_, _) {
+          // Role-gated: only admins/coordinators ever see the delete button.
+          final canDelete =
+              pin.type == PinType.bowl && _controller.canDeleteBowlPin;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: _yellow,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.rice_bowl,
-                      color: _black,
-                      size: 20,
-                    ),
+                  _sheetHandle(),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: _yellow,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.rice_bowl,
+                          color: _black,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          pin.title,
+                          style: GoogleFonts.inter(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: _black,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      pin.title,
-                      style: GoogleFonts.inter(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: _black,
+                  const SizedBox(height: 8),
+                  Text(
+                    '${pin.zoneName}${pin.nearestLandmark != null ? ' • Near ${pin.nearestLandmark}' : ''}',
+                    style: GoogleFonts.inter(fontSize: 13, color: Colors.black87),
+                  ),
+                  if (pin.subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _trackBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _cardBorder, width: 1),
+                      ),
+                      child: Text(
+                        pin.subtitle,
+                        style: GoogleFonts.inter(fontSize: 13, color: _black),
                       ),
                     ),
-                  ),
+                  ],
+                  if (canDelete) ...[
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: _danger,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(50),
+                            side: const BorderSide(color: _danger, width: 1),
+                          ),
+                          textStyle: GoogleFonts.inter(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        onPressed: () => _confirmAndDeleteBowl(pin, sheetCtx),
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: const Text('Delete Bowl Pin'),
+                      ),
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                '${pin.zoneName}${pin.nearestLandmark != null ? ' • Near ${pin.nearestLandmark}' : ''}',
-                style: GoogleFonts.inter(fontSize: 13, color: Colors.black87),
-              ),
-              if (pin.subtitle.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _trackBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _cardBorder, width: 1),
-                  ),
-                  child: Text(
-                    pin.subtitle,
-                    style: GoogleFonts.inter(fontSize: 13, color: _black),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
