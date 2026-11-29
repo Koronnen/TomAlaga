@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
+import '../models/care_index_log_model.dart';
 import '../models/admin_user_model.dart';
 import '../models/care_index_model.dart';
 import '../models/donation_campaign_model.dart';
@@ -460,6 +460,22 @@ class DonationController extends ChangeNotifier {
         // 2. Update donor Care Index (clamped at 0 floor)
         if (userSnap.exists) {
           tx.update(userRef, {'careIndex': nextCareIndex});
+
+          final actualDelta = nextCareIndex - prevCareIndex;
+          if (actualDelta != 0) {
+            final label = donation.isCampaign
+                ? (donation.campaignTitle ?? 'Campaign donation')
+                : 'Voluntary donation';
+            final log = CareIndexLog(
+              uid: donation.donorUid,
+              activityType: CareActivityType.donation,
+              points: actualDelta,
+              description: outcome == DonationReviewOutcome.falseDonation
+                  ? 'Rejected donation: $label'
+                  : '$label (₱${actualAmount.toStringAsFixed(0)})',
+            );
+            tx.set(userRef.collection('care_index_logs').doc(), log.toMap());
+          }
         }
 
         // 3. Increment campaign progress if valid campaign donation

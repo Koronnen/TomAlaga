@@ -712,33 +712,6 @@ class _CampusMapViewState extends State<CampusMapView> {
                 color: Colors.white,
               ),
             ),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: IconButton(
-                  icon: const Icon(Icons.logout, size: 19),
-                  tooltip: 'Sign out',
-                  onPressed: () async {
-                    await FirebaseAuth.instance.signOut();
-                    if (!context.mounted) return;
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (_) => const LoginView()),
-                    );
-                  },
-                  style: IconButton.styleFrom(
-                    backgroundColor: const Color(0xFF1F1D18),
-                    foregroundColor: _yellow,
-                    side: BorderSide(
-                      color: _yellow.withValues(alpha: 0.45),
-                      width: 1,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
           body: SafeArea(
             child: SingleChildScrollView(

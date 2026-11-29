@@ -215,7 +215,7 @@ class _SignUpViewState extends State<SignUpView> {
                               child: _isLoading ? const SizedBox(
                                 height: 20, width: 20,
                                 child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFEC00F)))
-                                : Text('Sign Up', style: GoogleFonts.inter(fontSize: 18, color: Colors.black)),
+                                : Text('Sign Up', style: GoogleFonts.inter(fontSize: 14, color: Colors.black, fontWeight: FontWeight.bold)),
                             ),
                           ),
                           const SizedBox(height: 35),
