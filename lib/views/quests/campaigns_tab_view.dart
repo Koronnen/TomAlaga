@@ -10,6 +10,7 @@ import '../donations/donation_sheet.dart';
 class CampaignsTabView extends StatelessWidget {
   final AppUser currentUser;
   final DonationController donationController;
+  static const Color _surface = Color(0xFFFAF8F2);
 
   const CampaignsTabView({
     super.key,
@@ -55,200 +56,203 @@ class CampaignsTabView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<PaymentPlatformAccount>>(
-      stream: donationController.watchDefaultAccounts(),
-      builder: (context, accountSnap) {
-        final defaultAccounts = accountSnap.data ?? const [];
+    return ColoredBox(
+      color: _surface,
+      child: StreamBuilder<List<PaymentPlatformAccount>>(
+        stream: donationController.watchDefaultAccounts(),
+        builder: (context, accountSnap) {
+          final defaultAccounts = accountSnap.data ?? const [];
 
-        return StreamBuilder<List<DonationCampaign>>(
-          stream: donationController.watchActiveCampaigns(),
-          builder: (context, campaignSnap) {
-            if (campaignSnap.hasError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'Could not load campaigns: ${campaignSnap.error}',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              );
-            }
-
-            if (campaignSnap.connectionState == ConnectionState.waiting &&
-                !campaignSnap.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            final campaigns = campaignSnap.data ?? const [];
-
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-              children: [
-                // 1. Voluntary Donations Section
-                const Text(
-                  'VOLUNTARY DONATIONS',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    color: Color(0xFF475569),
-                  ),
-                ),
-                const Text(
-                  'Direct campus pet food, bowls & emergency vet support',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  margin: const EdgeInsets.only(bottom: 20),
-                  elevation: 0,
-                  color: const Color(0xFFFFFBEB),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: const BorderSide(
-                      color: Color(0xFFF59E0B),
-                      width: 1.5,
-                    ),
-                  ),
+          return StreamBuilder<List<DonationCampaign>>(
+            stream: donationController.watchActiveCampaigns(),
+            builder: (context, campaignSnap) {
+              if (campaignSnap.hasError) {
+                return Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF59E0B)
-                                    .withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: const Text(
-                                'GENERAL FUND',
-                                style: TextStyle(
-                                  color: Color(0xFFB45309),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                            const Spacer(),
-                            const Text(
-                              '25 pts on verify',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                                color: Color(0xFF15803D),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Voluntary Campus Pet Support',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Choose GCash, Maya, or bank transfer, send your donation, and upload your receipt screenshot for verification.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF475569),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: currentUser.canParticipate
-                                ? () => _openDonateSheet(
-                                    context,
-                                    campaign: null,
-                                    defaultAccounts: defaultAccounts,
-                                  )
-                                : null,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF18181B),
-                              foregroundColor: const Color(0xFFF59E0B),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            icon: const Icon(
-                              Icons.volunteer_activism_rounded,
-                              size: 18,
-                            ),
-                            label: const Text(
-                              'Donate Voluntarily',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ),
-                      ],
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'Could not load campaigns: ${campaignSnap.error}',
+                      textAlign: TextAlign.center,
                     ),
                   ),
-                ),
+                );
+              }
 
-                // 2. Active Donation Campaigns
-                Text(
-                  'ACTIVE DONATION CAMPAIGNS (${campaigns.length})',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    color: Color(0xFF475569),
+              if (campaignSnap.connectionState == ConnectionState.waiting &&
+                  !campaignSnap.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              final campaigns = campaignSnap.data ?? const [];
+
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                children: [
+                  // 1. Voluntary Donations Section
+                  const Text(
+                    'VOLUNTARY DONATIONS',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: Color(0xFF475569),
+                    ),
                   ),
-                ),
-                const Text(
-                  'Targeted medical & supply drives for campus pets',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                ),
-                const SizedBox(height: 8),
-
-                if (campaigns.isEmpty)
-                  const Card(
+                  const Text(
+                    'Direct campus pet food, bowls & emergency vet support',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 20),
                     elevation: 0,
-                    color: Colors.white,
+                    color: const Color(0xFFFFFBEB),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(16)),
-                      side: BorderSide(color: Color(0xFFE2E8F0)),
+                      borderRadius: BorderRadius.circular(16),
+                      side: const BorderSide(
+                        color: Color(0xFFF59E0B),
+                        width: 1.5,
+                      ),
                     ),
                     child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'No active donation campaigns right now.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFF64748B)),
-                      ),
-                    ),
-                  )
-                else
-                  ...campaigns.map(
-                    (campaign) => _CampaignQuestCard(
-                      campaign: campaign,
-                      canParticipate: currentUser.canParticipate,
-                      onDonate: () => _openDonateSheet(
-                        context,
-                        campaign: campaign,
-                        defaultAccounts: defaultAccounts,
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B)
+                                      .withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  'GENERAL FUND',
+                                  style: TextStyle(
+                                    color: Color(0xFFB45309),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              const Text(
+                                '25 pts on verify',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  color: Color(0xFF15803D),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Voluntary Campus Pet Support',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Choose GCash, Maya, or bank transfer, send your donation, and upload your receipt screenshot for verification.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF475569),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: currentUser.canParticipate
+                                  ? () => _openDonateSheet(
+                                      context,
+                                      campaign: null,
+                                      defaultAccounts: defaultAccounts,
+                                    )
+                                  : null,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF18181B),
+                                foregroundColor: const Color(0xFFF59E0B),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.volunteer_activism_rounded,
+                                size: 18,
+                              ),
+                              label: const Text(
+                                'Donate Voluntarily',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-              ],
-            );
-          },
-        );
-      },
+
+                  // 2. Active Donation Campaigns
+                  Text(
+                    'ACTIVE DONATION CAMPAIGNS (${campaigns.length})',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                  const Text(
+                    'Targeted medical & supply drives for campus pets',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  ),
+                  const SizedBox(height: 8),
+
+                  if (campaigns.isEmpty)
+                    const Card(
+                      elevation: 0,
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(16)),
+                        side: BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'No active donation campaigns right now.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Color(0xFF64748B)),
+                        ),
+                      ),
+                    )
+                  else
+                    ...campaigns.map(
+                      (campaign) => _CampaignQuestCard(
+                        campaign: campaign,
+                        canParticipate: currentUser.canParticipate,
+                        onDonate: () => _openDonateSheet(
+                          context,
+                          campaign: campaign,
+                          defaultAccounts: defaultAccounts,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

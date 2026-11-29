@@ -7,12 +7,14 @@ import 'package:tomalaga/views/auth/login_view.dart';
 
 import '../controllers/auth_controller.dart';
 import '../controllers/campaign_controller.dart';
+import '../controllers/donation_controller.dart';
 import '../controllers/quest_controller.dart';
 import '../controllers/shift_controller.dart';
 import '../models/campaign_model.dart';
 import '../models/quest_model.dart';
 import '../models/shift_model.dart';
 import '../models/user_model.dart';
+import 'donations/homepage_donation_section.dart';
 import '../views/test_campaign_view.dart';
 
 class HomeView extends StatefulWidget {
@@ -49,14 +51,14 @@ class _HomeViewState extends State<HomeView>
     with SingleTickerProviderStateMixin {
   static const Color _yellow = Color(0xFFFEC00F);
   static const Color _black = Color(0xFF111111);
+  static const Color _surface = Color(0xFFFAF8F2);
 
   final CampaignController _homeController = CampaignController();
+  final DonationController _donationController = DonationController();
   late final TabController _tabController;
   late final Stream<List<QuestModel>> _questsStream;
   late final Stream<List<ShiftModel>> _shiftsStream;
 
-  final Map<String, TextEditingController> _amountControllers = {};
-  final Map<String, TextEditingController> _noteControllers = {};
   CampaignModel? _selectedAdoptionPet;
 
   @override
@@ -67,24 +69,11 @@ class _HomeViewState extends State<HomeView>
     _shiftsStream = widget.shiftController.watchVisibleShifts();
   }
 
-  TextEditingController _amountCtrlFor(String key) {
-    return _amountControllers.putIfAbsent(key, () => TextEditingController());
-  }
-
-  TextEditingController _noteCtrlFor(String key) {
-    return _noteControllers.putIfAbsent(key, () => TextEditingController());
-  }
-
   @override
   void dispose() {
     _tabController.dispose();
-    for (final c in _amountControllers.values) {
-      c.dispose();
-    }
-    for (final c in _noteControllers.values) {
-      c.dispose();
-    }
     _homeController.dispose();
+    _donationController.dispose();
     super.dispose();
   }
 
@@ -631,27 +620,6 @@ class _HomeViewState extends State<HomeView>
     );
   }
 
-  Future<void> _handleDonate(CampaignModel campaign) async {
-    final amountCtrl = _amountCtrlFor(campaign.id);
-    final noteCtrl = _noteCtrlFor(campaign.id);
-    final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
-
-    try {
-      await _homeController.submitDonation(
-        campaign: campaign,
-        amount: amount,
-        note: noteCtrl.text,
-      );
-      amountCtrl.clear();
-      noteCtrl.clear();
-      _showMessage(
-        'Thank you! Recorded PHP ${amount.toStringAsFixed(0)} donation.',
-      );
-    } catch (e) {
-      _showMessage(e.toString().replaceFirst('Exception: ', ''));
-    }
-  }
-
   Future<void> _openAdoptDialog(CampaignModel campaign) async {
     final contactCtrl = TextEditingController();
     final reasonCtrl = TextEditingController();
@@ -719,149 +687,6 @@ class _HomeViewState extends State<HomeView>
             },
             child: const Text('Submit Inquiry'),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCampaignCard(CampaignModel campaign) {
-    final isDonation = campaign.isDonation;
-    final progress = (isDonation && campaign.goalAmount > 0)
-        ? (campaign.raisedAmount / campaign.goalAmount).clamp(0.0, 1.0)
-        : 0.0;
-    final isSubmitting = _homeController.submittingCampaignIds.contains(
-      campaign.id,
-    );
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.zero,
-        border: Border.all(color: _black.withValues(alpha: 0.28)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Text(
-                  campaign.title,
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: _black,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: _yellow,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Text(
-                  isDonation ? 'DONATION' : 'ADOPTION',
-                  style: GoogleFonts.inter(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: _black,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            campaign.description,
-            style: GoogleFonts.inter(fontSize: 12, color: _black),
-          ),
-          if (isDonation) ...[
-            if (campaign.goalAmount > 0) ...[
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(50),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 8,
-                  backgroundColor: _black.withValues(alpha: 0.28),
-                  valueColor: const AlwaysStoppedAnimation<Color>(_yellow),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'PHP ${campaign.raisedAmount.toStringAsFixed(0)} raised of PHP ${campaign.goalAmount.toStringAsFixed(0)} goal',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: _black,
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: TextField(
-                    controller: _amountCtrlFor(campaign.id),
-                    keyboardType: TextInputType.number,
-                    style: GoogleFonts.inter(fontSize: 13),
-                    decoration: _inputDecoration(
-                      label: 'Amount (PHP)',
-                      hint: '100',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: _noteCtrlFor(campaign.id),
-                    style: GoogleFonts.inter(fontSize: 13),
-                    decoration: _inputDecoration(
-                      label: 'Ref # / Note',
-                      hint: 'Optional',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                style: _buttonStyle(
-                  backgroundColor: _yellow,
-                  foregroundColor: _black,
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                ),
-                onPressed: isSubmitting ? null : () => _handleDonate(campaign),
-                child: Text(isSubmitting ? 'Submitting...' : 'Donate'),
-              ),
-            ),
-          ] else ...[
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: ElevatedButton(
-                style: _buttonStyle(
-                  backgroundColor: _yellow,
-                  foregroundColor: _black,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                ),
-                onPressed: () => _openAdoptDialog(campaign),
-                child: const Text('Inquire / Adopt'),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -964,93 +789,71 @@ class _HomeViewState extends State<HomeView>
   }
 
   Widget _buildCampaignsContainer() {
-    return ListenableBuilder(
-      listenable: _homeController,
-      builder: (context, _) {
-        return _sectionContainer(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HomepageDonationSection(
+          controller: _donationController,
+          currentUserUid: widget.currentUser.uid,
+          currentUserEmail: widget.currentUser.email,
+          currentUserName: widget.currentUser.email.split('@').first,
+          horizontalPadding: 0,
+        ),
+        const SizedBox(height: 16),
+        StreamBuilder<List<CampaignModel>>(
+          stream: _homeController.watchActiveCampaigns(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: CircularProgressIndicator(color: _yellow),
+                ),
+              );
+            }
+
+            if (snapshot.hasError) {
+              return _sectionContainer(
+                child: Text(
+                  'Could not load adoption campaigns: ${snapshot.error}',
+                  style: GoogleFonts.inter(fontSize: 12, color: _black),
+                ),
+              );
+            }
+
+            final adoptionPets = (snapshot.data ?? const <CampaignModel>[])
+                .where((campaign) => campaign.isAdoption)
+                .toList();
+            if (adoptionPets.isEmpty) return const SizedBox.shrink();
+
+            return _sectionContainer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Donation & Adoption Campaigns',
-                      style: GoogleFonts.inter(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: _black,
-                      ),
+                  Text(
+                    'Adoption Campaigns',
+                    style: GoogleFonts.inter(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: _black,
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  _buildAdoptionDropdownCard(adoptionPets),
                 ],
               ),
-              const SizedBox(height: 12),
-              StreamBuilder<List<CampaignModel>>(
-                stream: _homeController.watchActiveCampaigns(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16),
-                        child: CircularProgressIndicator(color: _yellow),
-                      ),
-                    );
-                  }
-
-                  if (snapshot.hasError) {
-                    return Text(
-                      'Could not load campaigns: ${snapshot.error}',
-                      style: GoogleFonts.inter(fontSize: 12, color: _black),
-                    );
-                  }
-
-                  final campaigns = snapshot.data ?? [];
-                  final donationCampaigns = campaigns
-                      .where((c) => c.isDonation)
-                      .toList();
-                  final adoptionPets = campaigns
-                      .where((c) => c.isAdoption)
-                      .toList();
-
-                  if (donationCampaigns.isEmpty && adoptionPets.isEmpty) {
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.zero,
-                        border: Border.all(
-                          color: _black.withValues(alpha: 0.28),
-                        ),
-                      ),
-                      child: Text(
-                        'No active donation or adoption campaigns right now.',
-                        style: GoogleFonts.inter(fontSize: 13, color: _black),
-                      ),
-                    );
-                  }
-
-                  return Column(
-                    children: [
-                      ...donationCampaigns.map(_buildCampaignCard),
-                      _buildAdoptionDropdownCard(adoptionPets),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
+            );
+          },
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: _surface,
       appBar: AppBar(
         title: Text(
           "TomAlaga",

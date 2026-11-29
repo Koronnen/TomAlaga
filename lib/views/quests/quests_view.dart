@@ -37,6 +37,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
   static const Color _black = Color(0xFF18181B);
   static const Color _ustCharcoal = _black;
   static const Color _ustGold = Color(0xFFFEC00F);
+  static const Color _surface = Color(0xFFFAF8F2);
 
   late final DonationController _donationController;
   int _selectedSegment = 0; // 0 = Quests, 1 = Shifts, 2 = Campaigns
@@ -118,13 +119,13 @@ class _QuestsScreenState extends State<QuestsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = widget.currentUser;
-    final maxTasks = widget.questController.maxConcurrentTasksFor(
-      user.careIndex,
-      user.role,
-    );
+    // final maxTasks = widget.questController.maxConcurrentTasksFor(
+    //   user.careIndex,
+    //   user.role,
+    // );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: _surface,
       appBar: AppBar(
         backgroundColor: _black,
         foregroundColor: Colors.white,
@@ -219,7 +220,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
           // Mode Switcher
           Container(
-            color: Colors.white,
+            color: _surface,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(
               children: [
@@ -277,14 +278,6 @@ class _QuestsScreenState extends State<QuestsScreen> {
                       const SizedBox(width: 8),
                       _buildCategoryChip('healthcare', 'Healthcare'),
                       const Spacer(),
-                      Text(
-                        'Limit: $maxTasks active',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF64748B),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
                     ],
                   ),
                 ],
@@ -319,9 +312,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                         shiftController: widget.shiftController,
                         onCheckedInAndSpawned: (spawnedQuestId) {
                           setState(() => _selectedSegment = 0);
-                          _showSnack(
-                            'Checked in! Thank you for volunteering.',
-                          );
+                          _showSnack('Checked in! Thank you for volunteering.');
                         },
                       );
                     },
@@ -584,7 +575,7 @@ class _QuestCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                const Spacer()
+                const Spacer(),
               ],
             ),
             const SizedBox(height: 8),
