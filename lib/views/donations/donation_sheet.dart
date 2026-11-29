@@ -144,7 +144,7 @@ class _DonateSheetState extends State<DonateSheet> {
             const SizedBox(height: 4),
             Text(
               _showProofForm
-                  ? 'Upload your transfer receipt so a coordinator can verify and award your +25 Care Index.'
+                  ? 'Upload your transfer receipt so a coordinator can verify and award your 25 Care Index.'
                   : 'Step 1: Choose a payment platform to reveal its QR code and account number.',
               style: theme.textTheme.bodySmall,
             ),
@@ -419,7 +419,7 @@ class _DonationThankYouSplashState extends State<_DonationThankYouSplash> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Your donation proof has been submitted. Once verified by a coordinator, +25 Care Index will be added to your profile.',
+                'Your donation proof has been submitted. Once verified by a coordinator, 25 Care Index will be added to your profile.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onPrimary.withOpacity(0.9),

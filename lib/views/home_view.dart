@@ -463,7 +463,7 @@ class _HomeViewState extends State<HomeView>
           if (location.isNotEmpty) location,
           quest.scheduledStart == null ? 'Until $timing' : timing,
         ].join(' • '),
-        badgeText: isMine ? 'In Progress' : '+${quest.rewardPoints} pts',
+        badgeText: isMine ? 'In Progress' : '${quest.rewardPoints} pts',
       );
     }).toList();
 

@@ -151,7 +151,7 @@ class _LogSightingSheetState extends State<LogSightingSheet> {
 
       var message = 'Sighting logged for ${pet.name}.';
       if (result.pointsAwarded) {
-        message += ' +${result.points} Care Index.';
+        message += ' ${result.points} Care Index.';
       } else if (result.pointsError != null) {
         message += ' (Care Index points could not be added.)';
       }

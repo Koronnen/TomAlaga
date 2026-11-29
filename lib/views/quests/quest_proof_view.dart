@@ -72,7 +72,7 @@ class _QuestProofSheetState extends State<QuestProofSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Completed! +${widget.quest.rewardPoints} Care Index points awarded.',
+            'Completed! ${widget.quest.rewardPoints} Care Index points awarded.',
           ),
           backgroundColor: const Color(0xFF16A34A),
           behavior: SnackBarBehavior.floating,
@@ -113,7 +113,7 @@ class _QuestProofSheetState extends State<QuestProofSheet> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Submit Proof • +${widget.quest.rewardPoints} pts',
+              'Submit Proof • ${widget.quest.rewardPoints} pts',
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
@@ -216,7 +216,7 @@ class _QuestProofSheetState extends State<QuestProofSheet> {
                         ),
                       )
                     : Text(
-                        'Complete Quest (+${widget.quest.rewardPoints} pts)',
+                        'Complete Quest (${widget.quest.rewardPoints} pts)',
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 15,

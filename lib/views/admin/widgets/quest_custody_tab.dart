@@ -101,7 +101,7 @@ class _QuestCustodyTabState extends State<QuestCustodyTab> {
                   ),
                 ),
                 Text(
-                  '+${quest.rewardPoints} pts',
+                  '${quest.rewardPoints} pts',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF18181B),

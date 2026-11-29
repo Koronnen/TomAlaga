@@ -167,7 +167,7 @@ class HomepageDonationSection extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Support daily kibble, bowls & emergency vet care (+25 Care Index upon verification).',
+                              'Support daily kibble, bowls & emergency vet care (25 Care Index upon verification).',
                               style: theme.textTheme.bodySmall,
                             ),
                           ],

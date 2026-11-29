@@ -140,7 +140,7 @@ class CampaignsTabView extends StatelessWidget {
                             ),
                             const Spacer(),
                             const Text(
-                              '+25 pts on verify',
+                              '25 pts on verify',
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 13,

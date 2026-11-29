@@ -320,7 +320,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                         onCheckedInAndSpawned: (spawnedQuestId) {
                           setState(() => _selectedSegment = 0);
                           _showSnack(
-                            'Checked in! Linked quest spawned in Active Runs (+25 pts).',
+                            'Checked in! Thank you for volunteering.',
                           );
                         },
                       );
@@ -433,7 +433,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
             if (openQuests.isNotEmpty) ...[
               _SectionHeader(
                 title: 'OPEN CAMPUS QUESTS (${openQuests.length})',
-                subtitle: 'Tap to lock atomically for 45 minutes',
+                subtitle: '',
               ),
               const SizedBox(height: 8),
               ...openQuests.map(
@@ -584,15 +584,7 @@ class _QuestCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                const Spacer(),
-                Text(
-                  '+${quest.rewardPoints} pts',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                    color: Color(0xFF15803D),
-                  ),
-                ),
+                const Spacer()
               ],
             ),
             const SizedBox(height: 8),
