@@ -478,7 +478,7 @@ class _UserProfileState extends State<UserProfile> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          _button('+${log.points} pts'),
+                          _button('${log.points} pts'),
                         ],
                       ),
                     );

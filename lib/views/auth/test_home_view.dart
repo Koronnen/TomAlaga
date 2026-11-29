@@ -82,7 +82,7 @@ class _TestHomeViewState extends State<TestHomeView> {
       children: CareActivityType.values.map((activity) {
         return ElevatedButton(
           onPressed: _busy ? null : () => _award(uid, activity),
-          child: Text('${activity.label} +${activity.defaultPoints}'),
+          child: Text('${activity.label} ${activity.defaultPoints}'),
         );
       }).toList(),
     );
@@ -106,7 +106,7 @@ class _TestHomeViewState extends State<TestHomeView> {
             final log = logs[index];
             final desc = log.description;
             return ListTile(
-              title: Text('${log.activityType.label}: +${log.points}'),
+              title: Text('${log.activityType.label}: ${log.points}'),
               subtitle: Text(
                 '${_formatTime(log.createdAt)}'
                 '${desc != null && desc.isNotEmpty ? '\n$desc' : ''}',

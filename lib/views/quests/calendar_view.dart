@@ -247,7 +247,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                     ),
                     icon: const Icon(Icons.login_rounded),
                     label: const Text(
-                      'Check In & Start Run (+25 pts)',
+                      'Check In & Start Run (25 pts)',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -600,7 +600,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                             ),
                           ),
                           const Text(
-                            '+25 Care Index pts per completed run',
+                            '25 Care Index pts per completed run',
                             style: TextStyle(
                               color: Color(0xFFA1A1AA),
                               fontSize: 11,

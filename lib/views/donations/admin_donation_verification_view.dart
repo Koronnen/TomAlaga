@@ -312,7 +312,7 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
               ),
               const SizedBox(height: 16),
 
-              // 1. Donation Verified (+25 pts)
+              // 1. Donation Verified (25 pts)
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -321,7 +321,7 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
                       : () => _handleOutcome(DonationReviewOutcome.verified),
                   icon: const Icon(Icons.verified),
                   label: const Text(
-                    'Donation Verified (+${CareIndex.shiftCompleted} pts)',
+                    'Donation Verified (${CareIndex.shiftCompleted} pts)',
                   ),
                 ),
               ),
@@ -345,7 +345,7 @@ class _DonationReviewDialogState extends State<_DonationReviewDialog> {
                   icon: const Icon(Icons.edit_note),
                   label: Text(
                     _showAdjustedInput
-                        ? 'Confirm Corrected Amount (+${CareIndex.shiftCompleted} pts)'
+                        ? 'Confirm Corrected Amount (${CareIndex.shiftCompleted} pts)'
                         : 'Donated, Incorrect Amount',
                   ),
                 ),
