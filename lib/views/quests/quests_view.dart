@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../controllers/donation_controller.dart';
 import '../../controllers/quest_controller.dart';
 import '../../controllers/shift_controller.dart';
 import '../../models/quest_model.dart';
 import '../../models/shift_model.dart';
 import '../../models/user_model.dart';
 import 'calendar_view.dart';
+import 'campaigns_tab_view.dart';
 import 'coordinator_create_view.dart';
 import 'quest_proof_view.dart';
 
@@ -15,6 +17,7 @@ class QuestsScreen extends StatefulWidget {
   final String? homeZoneId;
   final QuestController questController;
   final ShiftController shiftController;
+  final DonationController? donationController;
 
   const QuestsScreen({
     super.key,
@@ -22,6 +25,7 @@ class QuestsScreen extends StatefulWidget {
     this.homeZoneId,
     required this.questController,
     required this.shiftController,
+    this.donationController,
   });
 
   @override
@@ -31,9 +35,18 @@ class QuestsScreen extends StatefulWidget {
 class _QuestsScreenState extends State<QuestsScreen> {
   static const Color _yellow = Color(0xFFF59E0B);
   static const Color _black = Color(0xFF18181B);
+  static const Color _ustCharcoal = _black;
+  static const Color _ustGold = Color(0xFFFEC00F);
 
-  int _selectedSegment = 0; // 0 = On-Demand Quests, 1 = Shifts (Calendar)
+  late final DonationController _donationController;
+  int _selectedSegment = 0; // 0 = Quests, 1 = Shifts, 2 = Campaigns
   String _categoryFilter = 'all'; // 'all' | 'feeding' | 'healthcare'
+
+  @override
+  void initState() {
+    super.initState();
+    _donationController = widget.donationController ?? DonationController();
+  }
 
   void _showSnack(String message, {bool isError = false}) {
     if (!mounted) return;
@@ -95,6 +108,9 @@ class _QuestsScreenState extends State<QuestsScreen> {
       builder: (_) => CoordinatorCreateSheet(
         questController: widget.questController,
         shiftController: widget.shiftController,
+        donationController: _donationController,
+        currentUser: widget.currentUser,
+        initialMode: _selectedSegment,
       ),
     );
   }
@@ -159,15 +175,16 @@ class _QuestsScreenState extends State<QuestsScreen> {
           ),
         ],
       ),
-      floatingActionButton: user.isStaff && _selectedSegment == 0
+      floatingActionButton:
+          user.isStaff && (_selectedSegment == 0 || _selectedSegment == 2)
           ? FloatingActionButton.extended(
               onPressed: _openCoordinatorCreator,
               backgroundColor: _black,
               foregroundColor: _yellow,
               icon: const Icon(Icons.add_rounded),
-              label: const Text(
-                'Post / Schedule',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              label: Text(
+                _selectedSegment == 2 ? 'New Campaign' : 'Post / Schedule',
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             )
           : null,
@@ -200,56 +217,67 @@ class _QuestsScreenState extends State<QuestsScreen> {
               ),
             ),
 
-          // mde switcher
+          // Mode Switcher
           Container(
             color: Colors.white,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(
               children: [
-                SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment<int>(
-                      value: 0,
-                      icon: Icon(Icons.flash_on_rounded, size: 18),
-                      label: Text('On-Demand Quests'),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment<int>(
+                        value: 0,
+                        icon: Icon(Icons.flash_on_rounded, size: 16),
+                        label: Text('Quests'),
+                      ),
+                      ButtonSegment<int>(
+                        value: 1,
+                        icon: Icon(Icons.calendar_month_rounded, size: 16),
+                        label: Text('Shifts'),
+                      ),
+                      ButtonSegment<int>(
+                        value: 2,
+                        icon: Icon(Icons.volunteer_activism_rounded, size: 16),
+                        label: Text('Campaigns'),
+                      ),
+                    ],
+                    selected: {_selectedSegment},
+                    onSelectionChanged: (set) {
+                      setState(() => _selectedSegment = set.first);
+                    },
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStateProperty.resolveWith((
+                        states,
+                      ) {
+                        if (states.contains(WidgetState.selected)) {
+                          return _ustCharcoal;
+                        }
+                        return const Color(0xFFF1F5F9);
+                      }),
+                      foregroundColor: WidgetStateProperty.resolveWith((
+                        states,
+                      ) {
+                        if (states.contains(WidgetState.selected)) {
+                          return _ustGold;
+                        }
+                        return _ustCharcoal;
+                      }),
                     ),
-                    ButtonSegment<int>(
-                      value: 1,
-                      icon: Icon(Icons.calendar_month_rounded, size: 18),
-                      label: Text('Shifts (Calendar)'),
-                    ),
-                  ],
-                  selected: {_selectedSegment},
-                  onSelectionChanged: (set) {
-                    setState(() => _selectedSegment = set.first);
-                  },
-                  style: ButtonStyle(
-                    backgroundColor: WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return _black;
-                      }
-                      return const Color(0xFFF1F5F9);
-                    }),
-                    foregroundColor: WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return _yellow;
-                      }
-                      return _black;
-                    }),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _buildCategoryChip('all', 'All Tasks'),
-                    _buildCategoryChip('feeding', 'Feeding'),
-                    _buildCategoryChip('healthcare', 'Healthcare'),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
+                if (_selectedSegment != 2) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _buildCategoryChip('all', 'All Tasks'),
+                      const SizedBox(width: 8),
+                      _buildCategoryChip('feeding', 'Feeding'),
+                      const SizedBox(width: 8),
+                      _buildCategoryChip('healthcare', 'Healthcare'),
+                      const Spacer(),
+                      Text(
                         'Limit: $maxTasks active',
                         style: const TextStyle(
                           fontSize: 11,
@@ -257,9 +285,9 @@ class _QuestsScreenState extends State<QuestsScreen> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -267,7 +295,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
           Expanded(
             child: _selectedSegment == 0
                 ? _buildQuestsFeed()
-                : StreamBuilder<List<ShiftModel>>(
+                : _selectedSegment == 1
+                ? StreamBuilder<List<ShiftModel>>(
                     stream: widget.shiftController.watchVisibleShifts(
                       homeZoneId: widget.homeZoneId,
                     ),
@@ -296,6 +325,10 @@ class _QuestsScreenState extends State<QuestsScreen> {
                         },
                       );
                     },
+                  )
+                : CampaignsTabView(
+                    currentUser: widget.currentUser,
+                    donationController: _donationController,
                   ),
           ),
         ],
@@ -329,6 +362,18 @@ class _QuestsScreenState extends State<QuestsScreen> {
         categoryFilter: _categoryFilter,
       ),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Could not load quests: ${snapshot.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -474,7 +519,6 @@ class _QuestCard extends StatelessWidget {
     final badgeColor = isHealth
         ? const Color(0xFF0D9488)
         : const Color(0xFFD97706);
-
     final remaining = quest.deadlineAt.difference(DateTime.now());
     final timeLabel = remaining.isNegative
         ? 'Expiring soon'
