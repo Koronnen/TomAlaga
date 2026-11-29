@@ -101,7 +101,7 @@ class _HomeViewState extends State<HomeView>
         borderRadius: BorderRadius.zero,
         boxShadow: [
           BoxShadow(
-            color: _black.withValues(alpha: 0.08),
+            color: _black.withValues(alpha: 0.28),
             blurRadius: 16,
             offset: const Offset(0, 5),
           ),
@@ -147,7 +147,7 @@ class _HomeViewState extends State<HomeView>
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: _black.withValues(alpha: 0.18)),
+        borderSide: BorderSide(color: _black.withValues(alpha: 0.28)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.zero,
@@ -163,6 +163,7 @@ class _HomeViewState extends State<HomeView>
 
   Widget _buildQuickStatusContainer(
     AsyncSnapshot<List<QuestModel>> questSnapshot,
+    AsyncSnapshot<List<ShiftModel>> shiftSnapshot,
   ) {
     final quests = questSnapshot.data ?? const <QuestModel>[];
     final feedingCountLabel = questSnapshot.hasData
@@ -171,10 +172,15 @@ class _HomeViewState extends State<HomeView>
               .length
               .toString()
         : '—';
-    final healthCheckCountLabel = questSnapshot.hasData
-        ? quests
-              .where((quest) => quest.isHealthcare && quest.status == 'open')
-              .length
+    final healthCheckCountLabel = questSnapshot.hasData && shiftSnapshot.hasData
+        ? (quests
+                      .where(
+                        (quest) => quest.isHealthcare && quest.status == 'open',
+                      )
+                      .length +
+                  (shiftSnapshot.data ?? const <ShiftModel>[])
+                      .where((shift) => shift.isHealthcare && !shift.hasEnded)
+                      .length)
               .toString()
         : '—';
 
@@ -220,7 +226,7 @@ class _HomeViewState extends State<HomeView>
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.zero,
-              border: Border.all(color: _black.withValues(alpha: 0.12)),
+              border: Border.all(color: _black.withValues(alpha: 0.28)),
             ),
             child: Row(
               children: [
@@ -252,7 +258,7 @@ class _HomeViewState extends State<HomeView>
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.zero,
-                    border: Border.all(color: _black.withValues(alpha: 0.12)),
+                    border: Border.all(color: _black.withValues(alpha: 0.28)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -286,7 +292,7 @@ class _HomeViewState extends State<HomeView>
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.zero,
-                    border: Border.all(color: _black.withValues(alpha: 0.12)),
+                    border: Border.all(color: _black.withValues(alpha: 0.28)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,7 +312,7 @@ class _HomeViewState extends State<HomeView>
                         ),
                       ),
                       Text(
-                        'Pet Checkups Due',
+                        'Healthcare Tasks',
                         style: GoogleFonts.inter(fontSize: 12, color: _black),
                       ),
                     ],
@@ -331,7 +337,7 @@ class _HomeViewState extends State<HomeView>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.zero,
-        border: Border.all(color: _black.withValues(alpha: 0.12)),
+        border: Border.all(color: _black.withValues(alpha: 0.28)),
       ),
       child: Row(
         children: [
@@ -426,10 +432,7 @@ class _HomeViewState extends State<HomeView>
     );
   }
 
-  Widget _buildQuestPreview(
-    AsyncSnapshot<List<QuestModel>> snapshot, {
-    required bool healthCheck,
-  }) {
+  Widget _buildQuestPreview(AsyncSnapshot<List<QuestModel>> snapshot) {
     if (snapshot.hasError) {
       return _buildPreviewStatus('Could not load quests: ${snapshot.error}');
     }
@@ -439,10 +442,6 @@ class _HomeViewState extends State<HomeView>
     }
 
     final visibleQuests = (snapshot.data ?? []).where((quest) {
-      if (healthCheck) {
-        return quest.isHealthcare && quest.status == 'open';
-      }
-
       final isMine =
           quest.status == 'claimed' &&
           quest.claimedByUid == widget.currentUser.uid;
@@ -464,20 +463,82 @@ class _HomeViewState extends State<HomeView>
           if (location.isNotEmpty) location,
           quest.scheduledStart == null ? 'Until $timing' : timing,
         ].join(' • '),
-        badgeText: healthCheck
-            ? 'Open'
-            : isMine
-            ? 'In Progress'
-            : '+${quest.rewardPoints} pts',
+        badgeText: isMine ? 'In Progress' : '+${quest.rewardPoints} pts',
       );
     }).toList();
 
     return _buildPreviewList(
-      key: PageStorageKey(healthCheck ? 'health-checks' : 'active-quests'),
+      key: const PageStorageKey('active-quests'),
       records: records,
-      emptyMessage: healthCheck
-          ? 'No open health checks right now.'
-          : 'No active quests right now.',
+      emptyMessage: 'No active quests right now.',
+    );
+  }
+
+  Widget _buildHealthCheckPreview(
+    AsyncSnapshot<List<QuestModel>> questSnapshot,
+    AsyncSnapshot<List<ShiftModel>> shiftSnapshot,
+  ) {
+    if (questSnapshot.hasError) {
+      return _buildPreviewStatus(
+        'Could not load quests: ${questSnapshot.error}',
+      );
+    }
+    if (shiftSnapshot.hasError) {
+      return _buildPreviewStatus(
+        'Could not load schedules: ${shiftSnapshot.error}',
+      );
+    }
+    if ((questSnapshot.connectionState == ConnectionState.waiting &&
+            !questSnapshot.hasData) ||
+        (shiftSnapshot.connectionState == ConnectionState.waiting &&
+            !shiftSnapshot.hasData)) {
+      return _buildPreviewStatus(
+        'Loading healthcare tasks...',
+        isLoading: true,
+      );
+    }
+
+    final healthQuests = (questSnapshot.data ?? const <QuestModel>[])
+        .where((quest) => quest.isHealthcare && quest.status == 'open')
+        .map((quest) {
+          final time = quest.scheduledStart ?? quest.deadlineAt;
+          final location = [
+            if (quest.zoneName.isNotEmpty) quest.zoneName,
+            if (quest.petName?.isNotEmpty == true) quest.petName!,
+          ].join(' • ');
+          return _PreviewRecord(
+            title: quest.title,
+            subtitle: [
+              if (location.isNotEmpty) location,
+              quest.scheduledStart == null
+                  ? 'Until ${_formatDateTime(context, time)}'
+                  : _formatDateTime(context, time),
+            ].join(' • '),
+            badgeText: 'Open',
+          );
+        });
+
+    final healthShifts = (shiftSnapshot.data ?? const <ShiftModel>[])
+        .where((shift) => shift.isHealthcare && !shift.hasEnded)
+        .map((shift) {
+          final start = _formatDateTime(context, shift.startTime);
+          final end = TimeOfDay.fromDateTime(shift.endTime).format(context);
+          final spots = shift.spotsRemaining;
+          return _PreviewRecord(
+            title: shift.title,
+            subtitle: [
+              '$start - $end',
+              if (shift.zoneName.isNotEmpty) shift.zoneName,
+              '$spots spot${spots == 1 ? '' : 's'} left',
+            ].join(' • '),
+            badgeText: shift.isFull ? 'Full' : 'Open',
+          );
+        });
+
+    return _buildPreviewList(
+      key: const PageStorageKey('health-checks'),
+      records: [...healthQuests, ...healthShifts],
+      emptyMessage: 'No upcoming healthcare tasks right now.',
     );
   }
 
@@ -525,55 +586,44 @@ class _HomeViewState extends State<HomeView>
 
   Widget _buildQuestsAndShiftsContainer(
     AsyncSnapshot<List<QuestModel>> questSnapshot,
+    AsyncSnapshot<List<ShiftModel>> shiftSnapshot,
   ) {
     return _sectionContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 40,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(50),
+          TabBar(
+            controller: _tabController,
+            indicator: UnderlineTabIndicator(
+              borderSide: BorderSide(color: _yellow, width: 3),
             ),
-            child: TabBar(
-              controller: _tabController,
-              indicator: BoxDecoration(
-                color: _yellow,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              indicatorSize: TabBarIndicatorSize.tab,
-              dividerColor: Colors.transparent,
-              overlayColor: WidgetStateProperty.all(Colors.transparent),
-              labelColor: _black,
-              unselectedLabelColor: _black,
-              labelStyle: GoogleFonts.inter(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
-              labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-              tabs: const [
-                Tab(text: 'Active Quests'),
-                Tab(text: 'Upcoming Shifts'),
-                Tab(text: 'Health Check'),
-              ],
+            indicatorSize: TabBarIndicatorSize.label,
+            dividerColor: const Color(0xFFE2E8F0),
+            dividerHeight: 1,
+            overlayColor: WidgetStateProperty.all(Colors.transparent),
+            labelColor: _black,
+            unselectedLabelColor: const Color(0xFF737373),
+            labelStyle: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
             ),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+            tabs: const [
+              Tab(text: 'Active Quests'),
+              Tab(text: 'Upcoming Shifts'),
+              Tab(text: 'Health Check'),
+            ],
           ),
           const SizedBox(height: 12),
           SizedBox(
             height: 220,
-            child: StreamBuilder<List<ShiftModel>>(
-              stream: _shiftsStream,
-              builder: (context, shiftSnapshot) {
-                return TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildQuestPreview(questSnapshot, healthCheck: false),
-                    _buildShiftPreview(shiftSnapshot),
-                    _buildQuestPreview(questSnapshot, healthCheck: true),
-                  ],
-                );
-              },
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildQuestPreview(questSnapshot),
+                _buildShiftPreview(shiftSnapshot),
+                _buildHealthCheckPreview(questSnapshot, shiftSnapshot),
+              ],
             ),
           ),
         ],
@@ -612,7 +662,7 @@ class _HomeViewState extends State<HomeView>
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.zero,
-          side: BorderSide(color: _black.withValues(alpha: 0.12)),
+          side: BorderSide(color: _black.withValues(alpha: 0.28)),
         ),
         title: Text(
           campaign.title,
@@ -689,7 +739,7 @@ class _HomeViewState extends State<HomeView>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.zero,
-        border: Border.all(color: _black.withValues(alpha: 0.12)),
+        border: Border.all(color: _black.withValues(alpha: 0.28)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -738,7 +788,7 @@ class _HomeViewState extends State<HomeView>
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 8,
-                  backgroundColor: _black.withValues(alpha: 0.12),
+                  backgroundColor: _black.withValues(alpha: 0.28),
                   valueColor: const AlwaysStoppedAnimation<Color>(_yellow),
                 ),
               ),
@@ -831,7 +881,7 @@ class _HomeViewState extends State<HomeView>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.zero,
-        border: Border.all(color: _black.withValues(alpha: 0.12)),
+        border: Border.all(color: _black.withValues(alpha: 0.28)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -972,7 +1022,7 @@ class _HomeViewState extends State<HomeView>
                         color: Colors.white,
                         borderRadius: BorderRadius.zero,
                         border: Border.all(
-                          color: _black.withValues(alpha: 0.12),
+                          color: _black.withValues(alpha: 0.28),
                         ),
                       ),
                       child: Text(
@@ -1057,14 +1107,24 @@ class _HomeViewState extends State<HomeView>
           children: [
             StreamBuilder<List<QuestModel>>(
               stream: _questsStream,
-              builder: (context, questSnapshot) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildQuickStatusContainer(questSnapshot),
-                  const SizedBox(height: 16),
-                  _buildQuestsAndShiftsContainer(questSnapshot),
-                ],
-              ),
+              builder: (context, questSnapshot) =>
+                  StreamBuilder<List<ShiftModel>>(
+                    stream: _shiftsStream,
+                    builder: (context, shiftSnapshot) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildQuickStatusContainer(
+                          questSnapshot,
+                          shiftSnapshot,
+                        ),
+                        const SizedBox(height: 16),
+                        _buildQuestsAndShiftsContainer(
+                          questSnapshot,
+                          shiftSnapshot,
+                        ),
+                      ],
+                    ),
+                  ),
             ),
             const SizedBox(height: 16),
             _buildCampaignsContainer(),

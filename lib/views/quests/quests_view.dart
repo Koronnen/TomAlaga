@@ -29,9 +29,8 @@ class QuestsScreen extends StatefulWidget {
 }
 
 class _QuestsScreenState extends State<QuestsScreen> {
-  static const Color _ustGold = Color(0xFFF59E0B);
-  static const Color _ustCharcoal = Color(0xFF18181B);
-  static const Color _healthTeal = Color(0xFF0D9488);
+  static const Color _yellow = Color(0xFFF59E0B);
+  static const Color _black = Color(0xFF18181B);
 
   int _selectedSegment = 0; // 0 = On-Demand Quests, 1 = Shifts (Calendar)
   String _categoryFilter = 'all'; // 'all' | 'feeding' | 'healthcare'
@@ -41,7 +40,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : _ustCharcoal,
+        backgroundColor: isError ? Colors.red.shade700 : _black,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -111,8 +110,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
+        backgroundColor: _black,
+        foregroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -120,7 +119,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
           style: GoogleFonts.inter(
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: Colors.black,
+            color: Colors.white,
           ),
         ),
         actions: [
@@ -163,8 +162,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
       floatingActionButton: user.isStaff && _selectedSegment == 0
           ? FloatingActionButton.extended(
               onPressed: _openCoordinatorCreator,
-              backgroundColor: _ustCharcoal,
-              foregroundColor: _ustGold,
+              backgroundColor: _black,
+              foregroundColor: _yellow,
               icon: const Icon(Icons.add_rounded),
               label: const Text(
                 'Post / Schedule',
@@ -227,33 +226,36 @@ class _QuestsScreenState extends State<QuestsScreen> {
                   style: ButtonStyle(
                     backgroundColor: WidgetStateProperty.resolveWith((states) {
                       if (states.contains(WidgetState.selected)) {
-                        return _ustCharcoal;
+                        return _black;
                       }
                       return const Color(0xFFF1F5F9);
                     }),
                     foregroundColor: WidgetStateProperty.resolveWith((states) {
                       if (states.contains(WidgetState.selected)) {
-                        return _ustGold;
+                        return _yellow;
                       }
-                      return _ustCharcoal;
+                      return _black;
                     }),
                   ),
                 ),
                 const SizedBox(height: 10),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     _buildCategoryChip('all', 'All Tasks'),
-                    const SizedBox(width: 8),
                     _buildCategoryChip('feeding', 'Feeding'),
-                    const SizedBox(width: 8),
                     _buildCategoryChip('healthcare', 'Healthcare'),
-                    const Spacer(),
-                    Text(
-                      'Limit: $maxTasks active',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF64748B),
-                        fontWeight: FontWeight.w600,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        'Limit: $maxTasks active',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF64748B),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -303,16 +305,16 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
   Widget _buildCategoryChip(String value, String label) {
     final selected = _categoryFilter == value;
-    final activeColor = value == 'healthcare' ? _healthTeal : _ustCharcoal;
 
     return ChoiceChip(
       label: Text(label),
       selected: selected,
       onSelected: (_) => setState(() => _categoryFilter = value),
-      selectedColor: activeColor,
+      selectedColor: _black,
+      checkmarkColor: _yellow,
       backgroundColor: const Color(0xFFF1F5F9),
       labelStyle: TextStyle(
-        color: selected ? Colors.white : const Color(0xFF334155),
+        color: selected ? _yellow : const Color(0xFF334155),
         fontSize: 12,
         fontWeight: FontWeight.w600,
       ),
