@@ -322,7 +322,7 @@ class PetRegistrationController extends ChangeNotifier {
       return null;
     }
 
-    // Permission guard.
+    // Permission guard
     final denied = await _checkCanManagePets();
     if (denied != null) {
       errorMessage = denied;

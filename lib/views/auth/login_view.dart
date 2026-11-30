@@ -84,7 +84,6 @@ class _LoginViewState extends State<LoginView> {
     }
   }
 
-  //Text Outline
   Widget _outlineText(String text) {
     return Stack(
       children: [

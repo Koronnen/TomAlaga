@@ -12,7 +12,6 @@ class LandingPage extends StatefulWidget {
 
 class _LandingPageState extends State<LandingPage> {
 
-  // Text Outline
   Widget _outlineText(String text){
     return Stack(
       children: [

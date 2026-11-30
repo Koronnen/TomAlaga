@@ -5,7 +5,7 @@ class CampusMapLandmarkConstants {
     // Area 1: San Martin De Porres
     CampusLandmark(id: 'lm_martin', name: 'St. Martin de Porres Building', zoneId: 'area_1', mapX: 0.73, mapY: 0.21),
 
-    // Area 2: BGPOP
+    // Area 2
     CampusLandmark(id: 'lm_pnoval_court', name: 'P. Noval Court', zoneId: 'area_2', mapX: 0.13, mapY: 0.46),
     CampusLandmark(id: 'lm_bgpop', name: 'BGPOP', zoneId: 'area_2', mapX: 0.14, mapY: 0.57),
     CampusLandmark(id: 'lm_pool', name: 'Pool', zoneId: 'area_2', mapX: 0.14, mapY: 0.67),

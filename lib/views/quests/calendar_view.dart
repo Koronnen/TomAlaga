@@ -513,7 +513,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
               ),
               const SizedBox(height: 6),
 
-              // cinema seat grid
+              // calendar grid
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),

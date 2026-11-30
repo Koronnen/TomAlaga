@@ -59,7 +59,6 @@ class _SignUpViewState extends State<SignUpView> {
     }
   }
 
-  //Outline Text
   Widget _outlineText(String text){
     return Stack(
       children: [

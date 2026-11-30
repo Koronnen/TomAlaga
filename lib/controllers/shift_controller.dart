@@ -45,7 +45,7 @@ class ShiftController extends ChangeNotifier {
         });
   }
 
-  /// Batch-generates daily shift documents for the Cinema Seat Calendar (max 60 days).
+  /// Batch-generates daily shift documents for the Calendar (max 60 days).
   Future<bool> batchCreateShifts({
     required String seriesTitle,
     required String category, // 'feeding' | 'healthcare'
@@ -139,7 +139,7 @@ class ShiftController extends ChangeNotifier {
     }
   }
 
-  /// Atomically reserves one or more selected dates from the Cinema Seat Calendar.
+  /// Atomically reserves one or more selected dates from the Calendar.
   Future<bool> batchReserveShifts({
     required List<String> shiftIds,
     required String uid,

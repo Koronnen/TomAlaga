@@ -35,9 +35,7 @@ class DonationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ===========================================================================
-  // STREAMS
-  // ===========================================================================
+  // Streams 
 
   Stream<List<DonationCampaign>> watchActiveCampaigns() {
     return _firestore
@@ -77,9 +75,7 @@ class DonationController extends ChangeNotifier {
         .map((s) => s.docs.map(DonationRecord.fromFirestore).toList());
   }
 
-  // ===========================================================================
-  // STORAGE HELPER (Supabase)
-  // ===========================================================================
+  // Storage helper (Supabase)
 
   Future<String> uploadDonationImage({
     required XFile file,
@@ -124,9 +120,7 @@ class DonationController extends ChangeNotifier {
     }
   }
 
-  // ===========================================================================
-  // USER ACTION: SUBMIT DONATION PROOF
-  // ===========================================================================
+  // Submit donation proof
 
   Future<bool> submitDonationProof({
     required String donorUid,
@@ -182,9 +176,7 @@ class DonationController extends ChangeNotifier {
     }
   }
 
-  // ===========================================================================
-  // ADMIN / COORDINATOR: DEFAULT ACCOUNTS & CAMPAIGN MANAGEMENT
-  // ===========================================================================
+  // Defaul accounts and campaign management
 
   bool _verifyStaff(AdminUserModel actor) {
     if (actor.isSuspended || !actor.isStaff) {
@@ -370,10 +362,8 @@ class DonationController extends ChangeNotifier {
     }
   }
 
-  // ===========================================================================
-  // ADMIN / COORDINATOR: ATOMIC DONATION VERIFICATION
-  // ===========================================================================
-
+  //Atomic donation verification
+  
   Future<bool> reviewDonation({
     required AdminUserModel actor,
     required DonationRecord donation,
