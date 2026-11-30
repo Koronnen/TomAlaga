@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../controllers/pet_detail_controller.dart';
 import '../controllers/pet_registration_controller.dart';
 import '../models/map_pin_model.dart';
@@ -14,11 +16,13 @@ class PetDetailView extends StatefulWidget {
   final PetModel pet;
   final VoidCallback onBack;
   final Stream<List<PetModel>>? petsStream;
+  final bool canManageGallery;
 
   const PetDetailView({
     super.key,
     required this.pet,
     required this.onBack,
+    required this.canManageGallery,
     this.petsStream,
   });
 
@@ -30,7 +34,7 @@ class _PetDetailViewState extends State<PetDetailView> {
   static const Color _yellow = Color(0xFFFEC00F);
   static const Color _ink = Color(0xFF18181B);
   static const Color _border = Color(0xFFE2E8F0);
-  
+
   static const Map<String, Set<String>> _directoryAreaPinIds = {
     'Area 1': {'area_1', 'zone_1_nw'},
     'Area 2': {'area_2', 'zone_2_nc'},
@@ -64,6 +68,9 @@ class _PetDetailViewState extends State<PetDetailView> {
   _PetDetailSection _section = _PetDetailSection.reviews;
   String _selectedCatalogFilter = _allAreasFilter;
   bool _isPostingReview = false;
+  bool _isAddingGalleryImage = false;
+  String? _removingGalleryImageId;
+  String? _removingReviewId;
 
   @override
   void initState() {
@@ -144,9 +151,15 @@ class _PetDetailViewState extends State<PetDetailView> {
   bool get _canEditPet => _currentUser?.canManagePets ?? false;
 
   Future<void> _openEditPet() async {
+    final currentUser = _currentUser;
+    if (currentUser == null) return;
+
     final updated = await Navigator.of(context).push<PetModel>(
       MaterialPageRoute(
-        builder: (_) => PetRegistrationView(existingPet: _activePet),
+        builder: (_) => PetRegistrationView(
+          existingPet: _activePet,
+          currentUser: currentUser,
+        ),
       ),
     );
     if (updated == null || !mounted) return;
@@ -184,14 +197,126 @@ class _PetDetailViewState extends State<PetDetailView> {
     );
   }
 
+  Future<void> _addGalleryImage() async {
+    if (!widget.canManageGallery ||
+        _isAddingGalleryImage ||
+        _removingGalleryImageId != null) {
+      return;
+    }
+
+    final petId = _activePet.id;
+    if (petId == null || petId.isEmpty) {
+      _showMessage(
+        'This cat cannot receive gallery images because it has no ID.',
+      );
+      return;
+    }
+
+    setState(() => _isAddingGalleryImage = true);
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (image == null) return;
+
+      await _controller.addGalleryImage(
+        petId: petId,
+        imageBytes: await image.readAsBytes(),
+        fileName: image.name,
+      );
+      _showMessage('Image added to the gallery.');
+    } catch (error) {
+      _showMessage('Could not add gallery image: $error');
+    } finally {
+      if (mounted) setState(() => _isAddingGalleryImage = false);
+    }
+  }
+
+  Future<void> _removeGalleryImage(String petId, String galleryImageId) async {
+    if (!widget.canManageGallery ||
+        _isAddingGalleryImage ||
+        _removingGalleryImageId != null) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove gallery photo?'),
+        content: const Text(
+          'This will permanently delete the photo from this pet’s gallery.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _removingGalleryImageId = galleryImageId);
+    try {
+      await _controller.removeGalleryImage(
+        petId: petId,
+        galleryImageId: galleryImageId,
+      );
+      _showMessage('Gallery photo removed.');
+    } catch (error) {
+      _showMessage('Could not remove gallery photo: $error');
+    } finally {
+      if (mounted) setState(() => _removingGalleryImageId = null);
+    }
+  }
+
+  Future<void> _removeReview(String petId, String reviewId) async {
+    if (!widget.canManageGallery || _removingReviewId != null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove review?'),
+        content: const Text('This will permanently delete this review.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _removingReviewId = reviewId);
+    try {
+      await _controller.removeReview(petId: petId, reviewId: reviewId);
+      _showMessage('Review removed.');
+    } catch (error) {
+      _showMessage('Could not remove review: $error');
+    } finally {
+      if (mounted) setState(() => _removingReviewId = null);
+    }
+  }
+
   String _mapPinText() {
     if (!_activePet.hasPin) return 'Not pinned yet';
     final zoneId = _activePet.zoneId;
     final location = zoneId == null
         ? 'Pinned'
-        : MapPinModel.zones[zoneId] ??
-            _legacyAreaLabels[zoneId] ??
-            zoneId;
+        : MapPinModel.zones[zoneId] ?? _legacyAreaLabels[zoneId] ?? zoneId;
     return '$location (${_activePet.mapX!.toStringAsFixed(2)}, '
         '${_activePet.mapY!.toStringAsFixed(2)})';
   }
@@ -379,7 +504,11 @@ class _PetDetailViewState extends State<PetDetailView> {
     return '${date.year}-${twoDigits(date.month)}-${twoDigits(date.day)}';
   }
 
-  Widget _reviewCard(Map<String, dynamic> review) {
+  Widget _reviewCard({
+    required Map<String, dynamic> review,
+    required String petId,
+    required String reviewId,
+  }) {
     final author = (review['authorName'] ?? 'Tomasino').toString();
     final text = (review['text'] ?? '').toString();
     final date = _formatReviewDate(review['createdAt']);
@@ -411,6 +540,22 @@ class _PetDetailViewState extends State<PetDetailView> {
                 Text(
                   date,
                   style: GoogleFonts.inter(fontSize: 11, color: Colors.black54),
+                ),
+              if (widget.canManageGallery)
+                IconButton(
+                  tooltip: 'Remove review',
+                  onPressed: _removingReviewId == null
+                      ? () => _removeReview(petId, reviewId)
+                      : null,
+                  icon: _removingReviewId == reviewId
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.delete_outline_rounded),
+                  visualDensity: VisualDensity.compact,
+                  color: Colors.red.shade700,
                 ),
             ],
           ),
@@ -469,7 +614,11 @@ class _PetDetailViewState extends State<PetDetailView> {
         }
         return SliverList(
           delegate: SliverChildBuilderDelegate(
-            (context, index) => _reviewCard(reviews[index].data() as Map<String, dynamic>),
+            (context, index) => _reviewCard(
+              review: reviews[index].data() as Map<String, dynamic>,
+              petId: petId,
+              reviewId: reviews[index].id,
+            ),
             childCount: reviews.length,
           ),
         );
@@ -521,7 +670,7 @@ class _PetDetailViewState extends State<PetDetailView> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'No gallery photos yet. Photos are added by authorized staff.',
+                'No gallery photos yet. Admins can add photos to this gallery.',
                 style: GoogleFonts.inter(fontSize: 13, color: Colors.black87),
               ),
             ),
@@ -533,19 +682,53 @@ class _PetDetailViewState extends State<PetDetailView> {
           sliver: SliverGrid(
             delegate: SliverChildBuilderDelegate((context, index) {
               final data = photos[index].data() as Map<String, dynamic>;
-              final imageUrl =
-                  (data['imageUrl'] ?? data['url']).toString().trim();
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.network(
-                  imageUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    color: const Color.fromARGB(255, 223, 223, 223),
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.broken_image_outlined),
+              final imageUrl = (data['imageUrl'] ?? data['url'])
+                  .toString()
+                  .trim();
+              final galleryImageId = photos[index].id;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: const Color.fromARGB(255, 223, 223, 223),
+                        alignment: Alignment.center,
+                        child: const Icon(Icons.broken_image_outlined),
+                      ),
+                    ),
                   ),
-                ),
+                  if (widget.canManageGallery)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: IconButton(
+                        tooltip: 'Remove photo',
+                        onPressed:
+                            _isAddingGalleryImage ||
+                                _removingGalleryImageId != null
+                            ? null
+                            : () => _removeGalleryImage(petId, galleryImageId),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black54,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: _removingGalleryImageId == galleryImageId
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.delete_outline_rounded),
+                      ),
+                    ),
+                ],
               );
             }, childCount: photos.length),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -557,6 +740,44 @@ class _PetDetailViewState extends State<PetDetailView> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildGalleryUploadButton(String? petId) {
+    if (!widget.canManageGallery || petId == null) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: ElevatedButton.icon(
+            onPressed: _isAddingGalleryImage || _removingGalleryImageId != null
+                ? null
+                : _addGalleryImage,
+            icon: _isAddingGalleryImage
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.add_photo_alternate_outlined),
+            label: Text(
+              _isAddingGalleryImage ? 'Adding image...' : 'Add Image',
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _yellow,
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(50),
+                side: const BorderSide(color: Colors.black),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -573,8 +794,9 @@ class _PetDetailViewState extends State<PetDetailView> {
       final zoneId = _zoneIdForPet(pet);
       if (_selectedCatalogFilter == _otherLocationsFilter) {
         return zoneId == null ||
-            !_directoryAreaPinIds.values
-                .any((areaIds) => areaIds.contains(zoneId));
+            !_directoryAreaPinIds.values.any(
+              (areaIds) => areaIds.contains(zoneId),
+            );
       }
       return _directoryAreaPinIds[_selectedCatalogFilter]?.contains(zoneId) ??
           false;
@@ -638,8 +860,8 @@ class _PetDetailViewState extends State<PetDetailView> {
         pet.id != null && _activePet.id != null && pet.id == _activePet.id;
     final zoneLabel = pet.zoneId != null
         ? (MapPinModel.zones[pet.zoneId] ??
-            _legacyAreaLabels[pet.zoneId] ??
-            pet.zoneId!)
+              _legacyAreaLabels[pet.zoneId] ??
+              pet.zoneId!)
         : null;
 
     return Card(
@@ -648,10 +870,7 @@ class _PetDetailViewState extends State<PetDetailView> {
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: Colors.black,
-          width: isCurrentPet ? 2 : 1,
-        ),
+        side: BorderSide(color: Colors.black, width: isCurrentPet ? 2 : 1),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -671,16 +890,17 @@ class _PetDetailViewState extends State<PetDetailView> {
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stack) => Text(
                       'Photo could not be loaded',
-                      style:
-                          GoogleFonts.inter(fontSize: 13, color: Colors.black),
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: Colors.black,
+                      ),
                     ),
                   ),
                 )
               else
                 Text(
                   'No photo',
-                  style:
-                      GoogleFonts.inter(fontSize: 13, color: Colors.black54),
+                  style: GoogleFonts.inter(fontSize: 13, color: Colors.black54),
                 ),
               const SizedBox(height: 8),
               Row(
@@ -860,8 +1080,10 @@ class _PetDetailViewState extends State<PetDetailView> {
         if (_section == _PetDetailSection.reviews) ...[
           _buildReviews(petId),
           _buildReviewComposer(petId),
-        ] else
+        ] else ...[
+          _buildGalleryUploadButton(petId),
           _buildGallery(petId),
+        ],
       ],
     );
   }

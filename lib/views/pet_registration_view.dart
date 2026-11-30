@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../controllers/pet_registration_controller.dart';
 import '../models/pet_model.dart';
 import '../models/user_model.dart';
@@ -11,8 +12,13 @@ import 'map/campus_map_picker.dart';
 class PetRegistrationView extends StatefulWidget {
   /// When provided, the form opens in Edit mode, pre-filled with this pet.
   final PetModel? existingPet;
+  final AppUser currentUser;
 
-  const PetRegistrationView({super.key, this.existingPet});
+  const PetRegistrationView({
+    super.key,
+    this.existingPet,
+    required this.currentUser,
+  });
 
   bool get isEditMode => existingPet != null;
 
@@ -84,17 +90,21 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     _nameController.text = pet.name;
     _descriptionController.text = pet.description;
     _locationController.text = pet.location;
-    _vaccinationController.text =
-        pet.vaccination == 'Unknown' ? '' : pet.vaccination;
+    _vaccinationController.text = pet.vaccination == 'Unknown'
+        ? ''
+        : pet.vaccination;
     _conditionController.text = pet.condition;
-    _neutered =
-        _neuteredOptions.contains(pet.neutered) ? pet.neutered : 'Unknown';
+    _neutered = _neuteredOptions.contains(pet.neutered)
+        ? pet.neutered
+        : 'Unknown';
     _status = pet.status;
     _locationWasAutoFilled = false;
 
     if (pet.hasPin) {
-      final (detectedId, detectedName) =
-          MapPinModel.detectZone(pet.mapX!, pet.mapY!);
+      final (detectedId, detectedName) = MapPinModel.detectZone(
+        pet.mapX!,
+        pet.mapY!,
+      );
       final zoneId = (pet.zoneId != null && pet.zoneId!.isNotEmpty)
           ? pet.zoneId!
           : detectedId;
@@ -134,7 +144,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _handleLocationPicked(PickedMapLocation picked) {
@@ -268,7 +279,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     // Only look for duplicates when the name actually changed.
-    final nameChanged = _nameController.text.trim().toLowerCase() !=
+    final nameChanged =
+        _nameController.text.trim().toLowerCase() !=
         pet.name.trim().toLowerCase();
     if (nameChanged) {
       final matches = await _controller.checkDuplicates(
@@ -283,8 +295,10 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
         return;
       }
       if (matches.isNotEmpty) {
-        final proceed =
-            await _confirmDuplicates(matches, confirmLabel: 'Save Anyway');
+        final proceed = await _confirmDuplicates(
+          matches,
+          confirmLabel: 'Save Anyway',
+        );
         if (!proceed || !mounted) return;
       }
     }
@@ -367,10 +381,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
     );
   }
 
-  Widget _sectionCard({
-    required String title,
-    required List<Widget> children,
-  }) {
+  Widget _sectionCard({required String title, required List<Widget> children}) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -434,9 +445,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                     : Colors.white,
               ),
               foregroundColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? _yellow
-                    : _black,
+                (states) =>
+                    states.contains(WidgetState.selected) ? _yellow : _black,
               ),
               side: const WidgetStatePropertyAll(BorderSide(color: _border)),
               shape: WidgetStatePropertyAll(
@@ -624,8 +634,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                               _controller.selectedImageBytes != null
                                   ? 'Selected: ${_controller.selectedImageName ?? ''}'
                                   : _hasExistingPhoto
-                                      ? 'Current photo is kept unless you change it'
-                                      : 'Add a clear photo of the pet',
+                                  ? 'Current photo is kept unless you change it'
+                                  : 'Add a clear photo of the pet',
                               style: GoogleFonts.inter(
                                 color: _controller.selectedImageBytes != null
                                     ? Colors.black87
@@ -765,9 +775,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                   const SizedBox(height: 6),
                   Text(
                     _pinError!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: const Color.fromARGB(255, 113, 3, 3),
-                        ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: const Color.fromARGB(255, 113, 3, 3)),
                   ),
                 ],
                 const SizedBox(height: 14),
@@ -776,7 +785,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                   controller: _locationController,
                   decoration: _inputDecoration(
                     label: 'Pin the location/area where it was found',
-                    hint: 'Auto-filled from map pin; add spot details if needed',
+                    hint:
+                        'Auto-filled from map pin; add spot details if needed',
                   ),
                   onChanged: (_) => _locationWasAutoFilled = false,
                   validator: (v) => (v == null || v.trim().isEmpty)
@@ -801,7 +811,9 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                       ),
                     ),
                     child: Text(
-                      widget.isEditMode ? 'Save Changes' : 'Submit Registration',
+                      widget.isEditMode
+                          ? 'Save Changes'
+                          : 'Submit Registration',
                       style: GoogleFonts.inter(
                         color: Colors.white,
                         fontSize: 15,
@@ -854,8 +866,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
   Widget _buildPetCard(PetModel pet) {
     final zoneLabel = pet.zoneId != null
         ? (MapPinModel.zones[pet.zoneId] ??
-            _legacyAreaLabels[pet.zoneId] ??
-            pet.zoneId!)
+              _legacyAreaLabels[pet.zoneId] ??
+              pet.zoneId!)
         : null;
 
     return Card(
@@ -884,16 +896,17 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stack) => Text(
                       'Photo could not be loaded',
-                      style:
-                          GoogleFonts.inter(fontSize: 13, color: Colors.black),
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: Colors.black,
+                      ),
                     ),
                   ),
                 )
               else
                 Text(
                   'No photo',
-                  style:
-                      GoogleFonts.inter(fontSize: 13, color: Colors.black54),
+                  style: GoogleFonts.inter(fontSize: 13, color: Colors.black54),
                 ),
               const SizedBox(height: 8),
               Row(
@@ -965,8 +978,9 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
       final zoneId = _zoneIdForPet(pet);
       if (_selectedCatalogFilter == _otherLocationsFilter) {
         return zoneId == null ||
-            !_CatalogAreaPinIds.values
-                .any((areaIds) => areaIds.contains(zoneId));
+            !_CatalogAreaPinIds.values.any(
+              (areaIds) => areaIds.contains(zoneId),
+            );
       }
       return _CatalogAreaPinIds[_selectedCatalogFilter]?.contains(zoneId) ??
           false;
@@ -1015,6 +1029,9 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
       return PetDetailView(
         pet: _selectedPet!,
         petsStream: _petsStream,
+        canManageGallery:
+            widget.currentUser.role == 'admin' &&
+            !widget.currentUser.isSuspended,
         onBack: () => setState(() => _selectedPet = null),
       );
     }
@@ -1038,17 +1055,15 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
               child: pets.isEmpty
                   ? const Center(child: Text('No cats registered yet.'))
                   : filteredPets.isEmpty
-                      ? Center(
-                          child: Text(
-                            'No cats found in $_selectedCatalogFilter.',
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(8),
-                          itemCount: filteredPets.length,
-                          itemBuilder: (context, index) =>
-                              _buildPetCard(filteredPets[index]),
-                        ),
+                  ? Center(
+                      child: Text('No cats found in $_selectedCatalogFilter.'),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(8),
+                      itemCount: filteredPets.length,
+                      itemBuilder: (context, index) =>
+                          _buildPetCard(filteredPets[index]),
+                    ),
             ),
           ],
         );
@@ -1084,7 +1099,9 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
               child: TabBar(
                 indicatorColor: _yellow,
                 indicatorWeight: 3,
-                dividerColor: const Color(0xFFE2E8F0), // grey line behind the indicator
+                dividerColor: const Color(
+                  0xFFE2E8F0,
+                ), // grey line behind the indicator
                 dividerHeight: 1,
                 overlayColor: const WidgetStatePropertyAll(Colors.transparent),
                 labelColor: Colors.black,
@@ -1107,10 +1124,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
               child: ListenableBuilder(
                 listenable: _controller,
                 builder: (context, _) => TabBarView(
-                  children: [
-                    _buildRegisterGate(),
-                    _buildCatalogTab(),
-                  ],
+                  children: [_buildRegisterGate(), _buildCatalogTab()],
                 ),
               ),
             ),
