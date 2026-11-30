@@ -566,7 +566,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Card 1: Upload Photo, Name, and Intro
+            //Upload photo, name, and intro
             _sectionCard(
               title: 'Profile',
               children: [
@@ -702,7 +702,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
             ),
             const SizedBox(height: 16),
 
-            // Card 2: Condition, Neuter Status, and Vaccination
+            //Condition, neuter status, and vaccination
             _sectionCard(
               title: 'Health & Medical Status',
               children: [
@@ -756,7 +756,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
               const SizedBox(height: 16),
             ],
 
-            // Card 3: Map Location at the End
+            //Map location
             _sectionCard(
               title: 'Spotted Location',
               children: [
@@ -797,7 +797,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
             ),
             const SizedBox(height: 24),
 
-            // Submit Section
+            // Submit
             Center(
               child: Column(
                 children: [
@@ -1101,7 +1101,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                 indicatorWeight: 3,
                 dividerColor: const Color(
                   0xFFE2E8F0,
-                ), // grey line behind the indicator
+                ),
                 dividerHeight: 1,
                 overlayColor: const WidgetStatePropertyAll(Colors.transparent),
                 labelColor: Colors.black,

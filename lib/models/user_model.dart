@@ -108,7 +108,7 @@ class AppUser {
     );
   }
 
-  // ---- Care Index privileges ----
+  ///Care Index privileges
 
   /// Same rule as [canManagePets]: registering new pets to the catalog.
   bool get canAddPets => canManagePets;

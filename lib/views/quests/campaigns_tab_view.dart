@@ -88,7 +88,7 @@ class CampaignsTabView extends StatelessWidget {
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
                 children: [
-                  // 1. Voluntary Donations Section
+                  //Voluntary donation selection
                   const Text(
                     'VOLUNTARY DONATIONS',
                     style: TextStyle(
@@ -202,7 +202,7 @@ class CampaignsTabView extends StatelessWidget {
                     ),
                   ),
 
-                  // 2. Active Donation Campaigns
+                  //Active donation campaigns
                   Text(
                     'ACTIVE DONATION CAMPAIGNS (${campaigns.length})',
                     style: const TextStyle(

@@ -163,9 +163,8 @@ class _DonateSheetState extends State<DonateSheet> {
                 ),
               )
             else if (!_showProofForm) ...[
-              // ===============================================================
-              // STEP 1: SELECT PAYMENT PLATFORM -> REVEAL QR & ACCOUNT NUMBER
-              // ===============================================================
+
+              //Select payment platform
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -267,9 +266,8 @@ class _DonateSheetState extends State<DonateSheet> {
                 ),
               ],
             ] else ...[
-              // ===============================================================
-              // STEP 2: DONATION SENT PROOF FORM
-              // ===============================================================
+
+              //Donation sent proof form
               Form(
                 key: _formKey,
                 child: Column(

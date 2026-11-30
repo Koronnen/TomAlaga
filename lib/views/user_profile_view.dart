@@ -238,14 +238,13 @@ class _UserProfileState extends State<UserProfile> {
     );
   }
 
-  // Card 1: Social-Style Profile Overview
+  //Profile overview
   Widget _buildProfileContainer(AppUser user) {
     return _sectionCard(
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Large Person Avatar on the Left
             Container(
               width: 76,
               height: 76,
@@ -261,7 +260,7 @@ class _UserProfileState extends State<UserProfile> {
               ),
             ),
             const SizedBox(width: 14),
-            // Care Index & Quests Completed on the Right
+            // Care index and quests completed
             Expanded(
               child: Row(
                 children: [
@@ -294,7 +293,7 @@ class _UserProfileState extends State<UserProfile> {
           ],
         ),
         const Divider(color: Colors.black12, height: 24),
-        // Email + Reset Password Row
+        // Email and reset password
         Row(
           children: [
             Text(
@@ -373,7 +372,7 @@ class _UserProfileState extends State<UserProfile> {
     );
   }
 
-  // Card 2: Unlocked Privileges
+  //Unlocked privileges
   Widget _buildPrivilegesCard(AppUser user) {
     return _sectionCard(
       title: 'Unlocked Privileges',
@@ -431,7 +430,7 @@ class _UserProfileState extends State<UserProfile> {
     }
   }
 
-  // Card 3: Recent Activity Logs
+  //Recent activity logs
   Widget _buildProgression(String uid) {
     return _sectionCard(
       title: 'Care Index Activity',

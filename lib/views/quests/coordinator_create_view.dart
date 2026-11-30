@@ -610,9 +610,7 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
               ),
               const SizedBox(height: 12),
 
-              // ===============================================================
-              // MODE 2: DONATION CAMPAIGN CREATION
-              // ===============================================================
+              //mode 2 - donation campaign creation 
               if (_mode == 2) ...[
                 TextFormField(
                   controller: _titleController,
@@ -751,9 +749,8 @@ class _CoordinatorCreateSheetState extends State<CoordinatorCreateSheet> {
                   ),
                 ),
               ] else ...[
-                // =============================================================
-                // MODE 0 & 1: SINGLE QUEST & CINEMA SEAT SHIFT
-                // =============================================================
+
+                //mode 0 and 1 - quest and shift creation
                 Row(
                   children: [
                     ChoiceChip(

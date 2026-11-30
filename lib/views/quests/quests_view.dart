@@ -119,10 +119,6 @@ class _QuestsScreenState extends State<QuestsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = widget.currentUser;
-    // final maxTasks = widget.questController.maxConcurrentTasksFor(
-    //   user.careIndex,
-    //   user.role,
-    // );
 
     return Scaffold(
       backgroundColor: _surface,
