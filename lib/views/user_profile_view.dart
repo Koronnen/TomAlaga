@@ -399,8 +399,8 @@ class _UserProfileState extends State<UserProfile> {
           runSpacing: 8,
           children: [
             _button(
-              'Edit Pets: ${user.canEditPetInfo ? 'Yes' : 'No'}',
-              color: user.canEditPetInfo
+              'Edit Pets: ${user.canManagePets ? 'Yes' : 'No'}',
+              color: user.canManagePets
                   ? const Color(0xFFC8E6C9)
                   : Colors.grey.shade100,
             ),

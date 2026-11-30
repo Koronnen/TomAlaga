@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../models/admin_user_model.dart';
 import '../../../models/audit_log_model.dart';
@@ -131,13 +130,6 @@ class _AuditLogTabState extends State<AuditLogTab> {
                           color: Color(0xFF475569),
                         ),
                       ),
-                      const Text(
-                        'Tap any entry to inspect before/after JSON payloads',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF94A3B8),
-                        ),
-                      ),
                       const SizedBox(height: 10),
                       ...filtered.map(_buildLogTile),
                     ],
@@ -165,144 +157,57 @@ class _AuditLogTabState extends State<AuditLogTab> {
         borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          iconColor: _black,
-          collapsedIconColor: const Color(0xFF64748B),
-          title: Row(
-            children: [
-              _actionBadge(_formatAction(log.action)),
-              const Spacer(),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.schedule_rounded,
-                    size: 13,
-                    color: Color(0xFF64748B),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    _formatTimestamp(log.timestamp),
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _actionBadge(_formatAction(log.action)),
+                const Spacer(),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.schedule_rounded,
+                      size: 13,
                       color: Color(0xFF64748B),
                     ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  log.reason,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
-                  ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _formatTimestamp(log.timestamp),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                _metaTag(
-                  Icons.admin_panel_settings_outlined,
-                  'By ${log.actorEmail}',
-                ),
-                if (targetLabel != null && targetLabel.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  _metaTag(
-                    Icons.person_outline_rounded,
-                    'Target: $targetLabel',
-                  ),
-                ],
               ],
             ),
-          ),
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _black,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Text(
-                        'STATE DIFF PAYLOAD',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                          color: Color(0xFFA1A1AA),
-                        ),
-                      ),
-                      const Spacer(),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(6),
-                        onTap: () {
-                          Clipboard.setData(
-                            ClipboardData(text: log.formattedDiffJson),
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Audit payload copied.'),
-                              backgroundColor: _black,
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        },
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.copy_rounded,
-                                size: 13,
-                                color: _ustGold,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Copy',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: _ustGold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    log.formattedDiffJson,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11.5,
-                      height: 1.4,
-                      color: _ustGold,
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 8),
+            Text(
+              log.reason,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0F172A),
               ),
             ),
+            const SizedBox(height: 8),
+            _metaTag(
+              Icons.admin_panel_settings_outlined,
+              'By ${log.actorEmail}',
+            ),
+            if (targetLabel != null && targetLabel.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              _metaTag(
+                Icons.person_outline_rounded,
+                'Target: $targetLabel',
+              ),
+            ],
           ],
         ),
       ),
