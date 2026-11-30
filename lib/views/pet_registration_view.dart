@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../controllers/pet_registration_controller.dart';
 import '../models/pet_model.dart';
+import '../models/user_model.dart';
 import 'pet_detail_view.dart';
 import '../models/map_pin_model.dart';
 import '../utils/campus_map_landmark_constants.dart';
@@ -67,7 +68,8 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
   // Edit mode
   String _status = PetModel.statusActive;
   bool _pinChanged = false;
-  bool? _canEdit; // null while the permission check is loading
+  bool? _canManage; // null while the permission check is loading
+  AppUser? _user;
 
   bool get _hasExistingPhoto =>
       (widget.existingPet?.imageUrl ?? '').trim().isNotEmpty;
@@ -75,6 +77,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
   @override
   void initState() {
     super.initState();
+    _loadPermission(); // gates both Register and Edit (canManagePets)
     final pet = widget.existingPet;
     if (pet == null) return;
 
@@ -102,19 +105,20 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
         zoneName: MapPinModel.zones[zoneId] ?? detectedName,
       );
     }
-    _loadPermission();
   }
 
   Future<void> _loadPermission() async {
-    bool allowed = false;
+    AppUser? user;
     try {
-      final user = await _controller.fetchCurrentUser();
-      allowed = user?.canManagePets ?? false;
+      user = await _controller.fetchCurrentUser();
     } catch (_) {
-      allowed = false;
+      user = null;
     }
     if (!mounted) return;
-    setState(() => _canEdit = allowed);
+    setState(() {
+      _user = user;
+      _canManage = user?.canManagePets ?? false;
+    });
   }
 
   @override
@@ -207,6 +211,10 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
   }
 
   Future<void> _submit() async {
+    if (_canManage != true) {
+      _showMessage(PetRegistrationController.notAllowedMessage);
+      return;
+    }
     final formValid = _formKey.currentState?.validate() ?? false;
     if (_pickedLocation == null) {
       setState(() {
@@ -464,7 +472,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
-          final canEdit = _canEdit;
+          final canEdit = _canManage;
           if (canEdit == null) {
             return const Center(
               child: CircularProgressIndicator(color: _yellow),
@@ -484,6 +492,58 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
           }
           return _buildRegisterTab();
         },
+      ),
+    );
+  }
+
+  /// Register Pet tab: only admins, coordinators and caregivers with
+  /// Care Index >= 100 get the form; everyone else sees a locked message.
+  Widget _buildRegisterGate() {
+    final canManage = _canManage;
+    if (canManage == null) {
+      return const Center(child: CircularProgressIndicator(color: _yellow));
+    }
+    if (canManage) return _buildRegisterTab();
+
+    final careIndex = _user?.careIndex ?? 0;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: _sectionCard(
+        title: 'Registration locked',
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: _black,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.lock_outline, color: _yellow, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Care Index ${AppUser.petEditCareIndexThreshold}+ required',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: _black,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Registering pets is open to admins, coordinators, and caregivers '
+            'with a Care Index of ${AppUser.petEditCareIndexThreshold} or '
+            'higher. Your Care Index is $careIndex. Keep completing quests, '
+            'shifts, and sightings to unlock it. You can still browse the '
+            'Tomasino Pets tab.',
+            style: GoogleFonts.inter(fontSize: 13, color: Colors.black87),
+          ),
+        ],
       ),
     );
   }
@@ -1048,7 +1108,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
                 listenable: _controller,
                 builder: (context, _) => TabBarView(
                   children: [
-                    _buildRegisterTab(),
+                    _buildRegisterGate(),
                     _buildCatalogTab(),
                   ],
                 ),

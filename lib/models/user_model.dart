@@ -15,8 +15,8 @@ enum TrustTier {
 class AppUser {
   // Care Index thresholds. Change these in one place to retune privileges.
   static const int volunteerThreshold = 20;
-  static const int caretakerThreshold = 50; // unlocks editing pet info
-  static const int guardianThreshold = 100; // unlocks adding new pets
+  static const int caretakerThreshold = 50; // display tier only (no pet privileges)
+  static const int guardianThreshold = 100; // unlocks registering/editing pets
 
   final String uid;
   final String email;
@@ -36,17 +36,18 @@ class AppUser {
 
   bool get isStaff => role == 'coordinator' || role == 'admin';
 
-  /// Care Index at which a trusted caregiver may edit pet info and status.
-  /// Keep in sync with canEditPet() in firestore.rules.
-  static const int petEditCareIndexThreshold = 99;
+  /// Care Index required to register and edit pets (and change their status).
+  /// Keep in sync with canManagePets() in firestore.rules.
+  static const int petEditCareIndexThreshold = guardianThreshold; // 100
 
   /// Admin/coordinator (not suspended). Can delete bowl pins.
   bool get isAdminOrCoordinator => !isSuspended && isStaff;
 
-  /// Admin, coordinator, or trusted caregiver (careIndex >= 99).
-  /// Can edit pet info and toggle `active` / `inactive`.
+  /// Admin, coordinator, or caregiver with careIndex >= 100 (not suspended).
+  /// Can register pets, edit pet info and toggle `active` / `inactive`.
   bool get canManagePets =>
-      !isSuspended && (isStaff || careIndex >= petEditCareIndexThreshold);
+      !isSuspended &&
+      (isAdminOrCoordinator || careIndex >= petEditCareIndexThreshold);
 
   TrustTier get trustTier {
     if (isSuspended) return TrustTier.suspended;
@@ -64,8 +65,7 @@ class AppUser {
   bool get canEditPetDetails =>
       !isSuspended && trustTier.index >= TrustTier.activeCaregiver.index;
 
-  bool get canRegisterPets =>
-      !isSuspended && trustTier == TrustTier.trustedCaregiver;
+  bool get canRegisterPets => canManagePets;
 
   bool get canApplyForAdoption =>
       !isSuspended && trustTier == TrustTier.trustedCaregiver;
@@ -110,11 +110,8 @@ class AppUser {
 
   // ---- Care Index privileges ----
 
-  /// Volunteers with enough Care Index can edit campus pet info.
-  bool get canEditPetInfo => careIndex >= caretakerThreshold;
-
-  /// Highly active volunteers can add new pets to the catalog.
-  bool get canAddPets => careIndex >= guardianThreshold;
+  /// Same rule as [canManagePets]: registering new pets to the catalog.
+  bool get canAddPets => canManagePets;
 
   String get careTier {
     if (careIndex >= guardianThreshold) return 'Guardian';
@@ -132,9 +129,14 @@ class AppUser {
   }
 
   List<String> get unlockedPrivileges {
-    final list = <String>['View campus pets'];
-    if (canEditPetInfo) list.add('Edit campus pet info');
-    if (canAddPets) list.add('Add new pets to the catalog');
+    final list = <String>[
+      'View campus pets',
+      'Complete quests and shifts',
+      'Log sightings and update map pins',
+    ];
+    if (canManagePets) {
+      list.add('Register and edit campus pets');
+    }
     return list;
   }
 }
