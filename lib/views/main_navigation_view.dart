@@ -55,7 +55,7 @@ class _MainNavigationState extends State<MainNavigation> {
       shiftController: _shiftController,
     ),
     const CampusMapView(),
-    const PetRegistrationView(),
+    PetRegistrationView(currentUser: widget.currentUser),
     UserProfile(
       controller: _authController,
       onOpenAdminConsole: _canOpenAdminConsole

@@ -2,13 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../controllers/pet_registration_controller.dart';
 import '../models/pet_model.dart';
+import '../models/user_model.dart';
 import 'pet_detail_view.dart';
 import '../models/map_pin_model.dart';
 import '../utils/campus_map_landmark_constants.dart';
 import 'map/campus_map_picker.dart';
 
 class PetRegistrationView extends StatefulWidget {
-  const PetRegistrationView({super.key});
+  final AppUser currentUser;
+
+  const PetRegistrationView({
+    super.key,
+    required this.currentUser,
+  });
 
   @override
   State<PetRegistrationView> createState() => _PetRegistrationViewState();
@@ -705,6 +711,9 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
       return PetDetailView(
         pet: _selectedPet!,
         petsStream: _petsStream,
+        canManageGallery:
+            widget.currentUser.role == 'admin' &&
+            !widget.currentUser.isSuspended,
         onBack: () => setState(() => _selectedPet = null),
       );
     }
