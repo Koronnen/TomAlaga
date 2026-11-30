@@ -279,13 +279,7 @@ class PetRegistrationController extends ChangeNotifier {
   /// Updates an existing pet's details and its `active` / `inactive` status.
   ///
   /// Only an admin, a coordinator, or a caregiver with careIndex >= 100 may do
-  /// this (re-checked here against a fresh read of the user's profile, and
-  /// enforced again by firestore.rules). The picked photo, if any, replaces the
-  /// current one; the map pin is only written when [mapX]/[mapY] are provided.
-  /// verificationStatus, registeredBy and createdAt are never touched, and
-  /// `lastUpdated` is left alone so an edit does not reset the 7-day check-in.
-  ///
-  /// Returns the updated [PetModel] on success, or null (see [errorMessage]).
+  /// this
   Future<PetModel?> updatePet({
     required PetModel pet,
     required String name,
