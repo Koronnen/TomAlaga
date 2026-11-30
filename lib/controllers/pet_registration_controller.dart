@@ -46,6 +46,22 @@ class PetRegistrationController extends ChangeNotifier {
     return AppUser.fromMap({...data, 'uid': doc.id});
   }
 
+  static const String notAllowedMessage =
+      'Only admins, coordinators, or caregivers with a Care Index of '
+      '${AppUser.petEditCareIndexThreshold}+ can register or edit pets.';
+
+  /// Returns null when the signed-in user may register/edit pets, otherwise a
+  /// user-facing error. Reads a fresh profile (never a cached one).
+  Future<String?> _checkCanManagePets() async {
+    try {
+      final actor = await fetchCurrentUser();
+      if (actor == null || !actor.canManagePets) return notAllowedMessage;
+      return null;
+    } catch (e) {
+      return 'Could not verify your permissions: $e';
+    }
+  }
+
   void _setLoading(bool value) {
     isLoading = value;
     notifyListeners();
@@ -153,6 +169,7 @@ class PetRegistrationController extends ChangeNotifier {
     }
   }
 
+  /// Requires canManagePets (admin / coordinator / careIndex >= 100).
   /// 1) Uploads the photo (if any) to Supabase Storage.
   /// 2) Saves the cat to Firestore with verificationStatus 'pending'.
   /// If step 2 fails, the uploaded photo is removed from Supabase Storage.
@@ -172,6 +189,14 @@ class PetRegistrationController extends ChangeNotifier {
   }) async {
     _setLoading(true);
     errorMessage = null;
+
+    // Permission guard: admin / coordinator / careIndex >= 100.
+    final denied = await _checkCanManagePets();
+    if (denied != null) {
+      errorMessage = denied;
+      _setLoading(false);
+      return false;
+    }
 
     String imageUrl = '';
     String? uploadedPath;
@@ -253,7 +278,7 @@ class PetRegistrationController extends ChangeNotifier {
 
   /// Updates an existing pet's details and its `active` / `inactive` status.
   ///
-  /// Only an admin, a coordinator, or a caregiver with careIndex >= 99 may do
+  /// Only an admin, a coordinator, or a caregiver with careIndex >= 100 may do
   /// this (re-checked here against a fresh read of the user's profile, and
   /// enforced again by firestore.rules). The picked photo, if any, replaces the
   /// current one; the map pin is only written when [mapX]/[mapY] are provided.
@@ -298,15 +323,9 @@ class PetRegistrationController extends ChangeNotifier {
     }
 
     // Permission guard.
-    try {
-      final actor = await fetchCurrentUser();
-      if (actor == null || !actor.canManagePets) {
-        errorMessage = 'You do not have permission to edit pet information.';
-        _setLoading(false);
-        return null;
-      }
-    } catch (e) {
-      errorMessage = 'Could not verify your permissions: $e';
+    final denied = await _checkCanManagePets();
+    if (denied != null) {
+      errorMessage = denied;
       _setLoading(false);
       return null;
     }
@@ -448,7 +467,7 @@ class PetRegistrationController extends ChangeNotifier {
     }
   }
 
-  /// [status] must be 'verified' or 'rejected'.
+  /// [status] must be 'verified' or 'rejected'. Requires canManagePets.
   Future<bool> updateVerificationStatus(String id, String status) async {
     if (status != 'verified' && status != 'rejected') {
       errorMessage = 'Invalid status: $status';
@@ -457,6 +476,12 @@ class PetRegistrationController extends ChangeNotifier {
     }
     _setLoading(true);
     errorMessage = null;
+    final denied = await _checkCanManagePets();
+    if (denied != null) {
+      errorMessage = denied;
+      _setLoading(false);
+      return false;
+    }
     try {
       await _pets.doc(id).update({
         'verificationStatus': status,
