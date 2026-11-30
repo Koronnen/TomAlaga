@@ -371,31 +371,37 @@ class _PetDetailViewState extends State<PetDetailView> {
             ),
           ),
           SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: imageUrl.isEmpty
-                ? Container(
-                    height: 230,
-                    color: Colors.white,
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.pets,
-                      size: 56,
-                      color: Colors.black54,
-                    ),
-                  )
-                : Image.network(
-                    imageUrl,
-                    height: 230,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.black),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(11),
+              child: imageUrl.isEmpty
+                  ? Container(
                       height: 230,
                       color: Colors.white,
                       alignment: Alignment.center,
-                      child: const Text('Photo could not be loaded'),
+                      child: const Icon(
+                        Icons.pets,
+                        size: 56,
+                        color: Colors.black54,
+                      ),
+                    )
+                  : Image.network(
+                      imageUrl,
+                      height: 230,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        height: 230,
+                        color: Colors.white,
+                        alignment: Alignment.center,
+                        child: const Text('Photo could not be loaded'),
+                      ),
                     ),
-                  ),
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -686,49 +692,58 @@ class _PetDetailViewState extends State<PetDetailView> {
                   .toString()
                   .trim();
               final galleryImageId = photos[index].id;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: const Color.fromARGB(255, 223, 223, 223),
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.broken_image_outlined),
-                      ),
-                    ),
-                  ),
-                  if (widget.canManageGallery)
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: IconButton(
-                        tooltip: 'Remove photo',
-                        onPressed:
-                            _isAddingGalleryImage ||
-                                _removingGalleryImageId != null
-                            ? null
-                            : () => _removeGalleryImage(petId, galleryImageId),
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.black54,
-                          foregroundColor: Colors.white,
+              return Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.black),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: const Color.fromARGB(255, 223, 223, 223),
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.broken_image_outlined),
                         ),
-                        icon: _removingGalleryImageId == galleryImageId
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.delete_outline_rounded),
                       ),
-                    ),
-                ],
+                      if (widget.canManageGallery)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: IconButton(
+                            tooltip: 'Remove photo',
+                            onPressed:
+                                _isAddingGalleryImage ||
+                                    _removingGalleryImageId != null
+                                ? null
+                                : () => _removeGalleryImage(
+                                    petId,
+                                    galleryImageId,
+                                  ),
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.black54,
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: _removingGalleryImageId == galleryImageId
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.delete_outline_rounded),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               );
             }, childCount: photos.length),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
