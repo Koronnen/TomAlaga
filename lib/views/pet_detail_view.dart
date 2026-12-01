@@ -34,6 +34,7 @@ class _PetDetailViewState extends State<PetDetailView> {
   static const Color _yellow = Color(0xFFFEC00F);
   static const Color _ink = Color(0xFF18181B);
   static const Color _border = Color(0xFFE2E8F0);
+  static const double _maxPhotoWidth = 720;
 
   static const Map<String, Set<String>> _directoryAreaPinIds = {
     'Area 1': {'area_1', 'zone_1_nw'},
@@ -370,37 +371,43 @@ class _PetDetailViewState extends State<PetDetailView> {
               ),
             ),
           ),
-          SizedBox(height: 10),
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.black),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(11),
-              child: imageUrl.isEmpty
-                  ? Container(
-                      height: 230,
-                      color: Colors.white,
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.pets,
-                        size: 56,
-                        color: Colors.black54,
-                      ),
-                    )
-                  : Image.network(
-                      imageUrl,
-                      height: 230,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        height: 230,
-                        color: Colors.white,
-                        alignment: Alignment.center,
-                        child: const Text('Photo could not be loaded'),
-                      ),
-                    ),
+          const SizedBox(height: 10),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _maxPhotoWidth),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.black),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
+                  child: imageUrl.isEmpty
+                      ? Container(
+                          height: 230,
+                          color: Colors.white,
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.pets,
+                            size: 56,
+                            color: Colors.black54,
+                          ),
+                        )
+                      : Image.network(
+                          imageUrl,
+                          height: 230,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Container(
+                                height: 230,
+                                color: Colors.white,
+                                alignment: Alignment.center,
+                                child: const Text('Photo could not be loaded'),
+                              ),
+                        ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -746,8 +753,8 @@ class _PetDetailViewState extends State<PetDetailView> {
                 ),
               );
             }, childCount: photos.length),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 360,
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
               childAspectRatio: 0.9,
@@ -896,18 +903,23 @@ class _PetDetailViewState extends State<PetDetailView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (pet.imageUrl.isNotEmpty)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    pet.imageUrl,
-                    height: 220,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stack) => Text(
-                      'Photo could not be loaded',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        color: Colors.black,
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: _maxPhotoWidth),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.network(
+                        pet.imageUrl,
+                        height: 220,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stack) => Text(
+                          'Photo could not be loaded',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: Colors.black,
+                          ),
+                        ),
                       ),
                     ),
                   ),

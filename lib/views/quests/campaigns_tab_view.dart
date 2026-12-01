@@ -237,13 +237,18 @@ class CampaignsTabView extends StatelessWidget {
                     )
                   else
                     ...campaigns.map(
-                      (campaign) => _CampaignQuestCard(
-                        campaign: campaign,
-                        canParticipate: currentUser.canParticipate,
-                        onDonate: () => _openDonateSheet(
-                          context,
-                          campaign: campaign,
-                          defaultAccounts: defaultAccounts,
+                      (campaign) => Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 720),
+                          child: _CampaignQuestCard(
+                            campaign: campaign,
+                            canParticipate: currentUser.canParticipate,
+                            onDonate: () => _openDonateSheet(
+                              context,
+                              campaign: campaign,
+                              defaultAccounts: defaultAccounts,
+                            ),
+                          ),
                         ),
                       ),
                     ),

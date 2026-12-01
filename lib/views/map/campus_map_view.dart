@@ -843,15 +843,19 @@ class _CampusMapViewState extends State<CampusMapView> {
                         ),
                       _buildFilterCard(),
                       const SizedBox(height: 14),
-                      CampusMapCanvas(
-                        interactive: false,
-                        pins: _controller.filteredPins,
-                        landmarks: _controller.landmarks,
-                        onPinTap: _handlePinTap,
+                      AspectRatio(
+                        aspectRatio: 1,
+                        child: CampusMapCanvas(
+                          interactive: true,
+                          pins: _controller.filteredPins,
+                          landmarks: _controller.landmarks,
+                          onPinTap: _handlePinTap,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Tap any cat or bowl pin on the map to inspect or update.',
+                        'Pinch to zoom and drag to explore. Tap any cat or bowl '
+                        'pin to inspect or update.',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.inter(
                           fontSize: 12,

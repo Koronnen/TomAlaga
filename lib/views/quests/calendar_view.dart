@@ -23,6 +23,8 @@ class CinemaSeatCalendarView extends StatefulWidget {
 }
 
 class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
+  static const double _maxShiftGridWidth = 760;
+
   String? _selectedSeriesId;
   final Set<String> _stagedShiftIds = {};
   static const Color _surface = Color(0xFFFAF8F2);
@@ -324,6 +326,15 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
     );
   }
 
+  Widget _constrainShiftContent(Widget content) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _maxShiftGridWidth),
+        child: content,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.shifts.isEmpty) {
@@ -493,7 +504,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
               const SizedBox(height: 12),
 
               // header row for weekdays
-              Row(
+              _constrainShiftContent(Row(
                 children: _weekdays
                     .map(
                       (day) => Expanded(
@@ -510,11 +521,11 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                       ),
                     )
                     .toList(),
-              ),
+              )),
               const SizedBox(height: 6),
 
               // calendar grid
-              GridView.builder(
+              _constrainShiftContent(GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: totalCells,
@@ -615,7 +626,7 @@ class _CinemaSeatCalendarViewState extends State<CinemaSeatCalendarView> {
                     ),
                   );
                 },
-              ),
+              )),
             ],
           ),
 
