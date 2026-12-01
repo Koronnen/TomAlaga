@@ -31,6 +31,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
   static const Color _black = Color(0xFF18181B);
   static const Color _border = Color(0xFFE2E8F0);
   static const Color _surface = Color(0xFFFAF8F2);
+  static const double _maxPhotoWidth = 720;
 
   static const Map<String, Set<String>> _CatalogAreaPinIds = {
     'Area 1': {'area_1', 'zone_1_nw'},
@@ -887,18 +888,25 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (pet.imageUrl.isNotEmpty)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    pet.imageUrl,
-                    height: 300,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stack) => Text(
-                      'Photo could not be loaded',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        color: Colors.black,
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: _maxPhotoWidth,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.network(
+                        pet.imageUrl,
+                        height: 300,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stack) => Text(
+                          'Photo could not be loaded',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: Colors.black,
+                          ),
+                        ),
                       ),
                     ),
                   ),

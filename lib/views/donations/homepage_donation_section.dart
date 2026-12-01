@@ -10,6 +10,7 @@ import 'donation_sheet.dart';
 const Color _kYellow = Color(0xFFFEC00F);
 const Color _kBlack = Color(0xFF111111);
 const Color _kSurface = Color(0xFFFAF8F2);
+const double _kMaxCampaignCardWidth = 520;
 
 class HomepageDonationSection extends StatelessWidget {
   final DonationController controller;
@@ -159,9 +160,12 @@ class HomepageDonationSection extends StatelessWidget {
                     final availableWidth =
                         constraints.maxWidth - horizontalPadding * 2;
                     // Slightly narrow cards when multiple exist so the next card peeks in
-                    final cardWidth = campaigns.length > 1
+                    final preferredCardWidth = campaigns.length > 1
                         ? availableWidth * 0.9
                         : availableWidth;
+                    final cardWidth = preferredCardWidth > _kMaxCampaignCardWidth
+                        ? _kMaxCampaignCardWidth
+                        : preferredCardWidth;
 
                     return SizedBox(
                       height: 335,
