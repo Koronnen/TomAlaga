@@ -17,6 +17,7 @@ class VerifyEmailView extends StatefulWidget {
 class _VerifyEmailViewState extends State<VerifyEmailView> {
   Timer? _timer;
   bool _canResend = true;
+  bool _isSigningOut = false;
 
   @override
   void initState() {
@@ -46,6 +47,21 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
     await widget.controller.resendVerificationEmail();
     await Future.delayed(const Duration(seconds: 30));
     if (mounted) setState(() => _canResend = true);
+  }
+
+  Future<void> _useDifferentEmail() async {
+    setState(() => _isSigningOut = true);
+    try {
+      await widget.controller.signOut();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to leave this account: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSigningOut = false);
+    }
   }
 
   @override
@@ -171,6 +187,22 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                                       decoration: _canResend
                                           ? TextDecoration.underline
                                           : TextDecoration.none,
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _isSigningOut
+                                      ? null
+                                      : _useDifferentEmail,
+                                  child: Text(
+                                    _isSigningOut
+                                        ? 'Signing out...'
+                                        : 'Entered the wrong email? Use a different email',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.black,
                                     ),
                                   ),
                                 ),
