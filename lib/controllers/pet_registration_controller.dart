@@ -240,7 +240,7 @@ class PetRegistrationController extends ChangeNotifier {
         condition: condition.trim(),
         imageUrl: imageUrl,
         registeredBy: (registeredBy ?? _auth.currentUser?.uid ?? '').trim(),
-        verificationStatus: 'pending',
+        verificationStatus: 'verified',
       );
 
       await _pets.add(pet.toMap());
