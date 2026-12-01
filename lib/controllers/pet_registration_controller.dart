@@ -239,8 +239,8 @@ class PetRegistrationController extends ChangeNotifier {
         vaccination: vaccines.isEmpty ? 'Unknown' : vaccines,
         condition: condition.trim(),
         imageUrl: imageUrl,
-        registeredBy: (registeredBy ?? _auth.currentUser?.uid ?? '').trim(),
         verificationStatus: 'verified',
+        registeredBy: (registeredBy ?? _auth.currentUser?.uid ?? '').trim(),
       );
 
       await _pets.add(pet.toMap());
