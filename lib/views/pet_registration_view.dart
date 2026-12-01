@@ -267,7 +267,7 @@ class _PetRegistrationViewState extends State<PetRegistrationView> {
 
     if (success) {
       _resetForm();
-      _showMessage('Cat registered. Verification is pending.');
+      _showMessage('Cat registered');
     } else {
       _showMessage(_controller.errorMessage ?? 'Registration failed.');
     }

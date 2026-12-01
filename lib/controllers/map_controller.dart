@@ -305,13 +305,6 @@ class MapController extends ChangeNotifier {
             snapshot.docs.map(SightingModel.fromFirestore).toList());
   }
 
-  /// 1) Optionally uploads a sighting photo to Supabase Storage.
-  /// 2) In ONE Firestore batch: creates the `sightings` document and updates
-  ///    pets/{petId} (location, map pin, zone, landmark, lastUpdated and,
-  ///    only when a photo was uploaded, imageUrl).
-  /// 3) Best effort: awards Care Index points (never rolls the sighting back).
-  /// Throws if the upload or the batch fails; an uploaded photo is removed
-  /// again if the batch fails.
   Future<SightingLogResult> logPetSighting({
     required PetModel pet,
     required String location,
